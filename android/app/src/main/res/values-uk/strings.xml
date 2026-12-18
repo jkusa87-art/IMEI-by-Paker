@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Перевірка IMEI by Paker</string>
+    <string name="no_camera">Немає доступу до камери – номер можна прочитати із зображення.</string>
+    <string name="no_app">Немає програми, що відкриє цю адресу</string>
+</resources>

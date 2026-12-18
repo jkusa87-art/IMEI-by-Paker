@@ -1,0 +1,40 @@
+{
+  "name": "imei-by-paker",
+  "version": "1.0.0",
+  "description": "IMEI by Paker — telefon po IMEI, laptop po numerze seryjnym",
+  "main": "main.js",
+  "author": "jkusa87-art",
+  "license": "GPL-3.0",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --linux AppImage",
+    "dist:win": "electron-builder --win dir"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.github.jkusa87art.imei",
+    "productName": "IMEI by Paker",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "icon.png"
+    ],
+    "asarUnpack": [],
+    "win": {
+      "target": "dir",
+      "icon": "build/icon.ico"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "build/icon.png",
+      "category": "Utility",
+      "artifactName": "IMEI-Linux.${ext}"
+    }
+  }
+}

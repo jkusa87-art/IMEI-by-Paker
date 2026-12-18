@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Kontrola IMEI by Paker</string>
+    <string name="no_camera">Bez přístupu ke kameře – číslo můžete přečíst z obrázku.</string>
+    <string name="no_app">Žádná aplikace tuto adresu neotevře</string>
+</resources>
