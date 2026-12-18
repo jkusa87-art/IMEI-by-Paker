@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">IMEI-Prüfung by Paker</string>
+    <string name="app_name">IMEI- und Seriennummern-Prüfung by Paker</string>
     <string name="no_camera">Keine Kameraberechtigung – Sie können die Nummer aus einem Bild lesen.</string>
     <string name="no_app">Keine App kann diese Adresse öffnen</string>
 </resources>

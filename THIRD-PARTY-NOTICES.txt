@@ -1,4 +1,4 @@
-Sprawdź IMEI by Paker – biblioteki i dane obce / third-party software and data
+Sprawdź IMEI i numer seryjny by Paker – biblioteki i dane obce / third-party software and data
 
 1. Tesseract.js 5 (https://github.com/naptha/tesseract.js) – Apache License 2.0
 2. tesseract.js-core 5 / Tesseract OCR (https://github.com/tesseract-ocr/tesseract) – Apache License 2.0

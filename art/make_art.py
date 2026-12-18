@@ -151,12 +151,13 @@ def welcome(ic):
     def ctext(y, txt, f, fill=(255, 255, 255)):
         tw = d.textlength(txt, font=f)
         d.text(((w - tw) / 2, y), txt, font=f, fill=fill)
-    ctext(380, 'Sprawdź IMEI', font(30, True))
-    ctext(436, 'by Paker', font(21))
+    ctext(372, 'IMEI i numer', font(28, True))
+    ctext(406, 'seryjny', font(28, True))
+    ctext(446, 'by Paker', font(21))
     d.line([(124, 486), (204, 486)], fill=(255, 255, 255), width=1)
-    ctext(518, 'telefon po IMEI,', font(17))
+    ctext(518, 'telefon i tablet po IMEI,', font(17))
     ctext(546, 'laptop po numerze', font(17))
-    ctext(574, 'seryjnym', font(17))
+    ctext(574, 'seryjnym, sterowniki', font(17))
     return im
 
 

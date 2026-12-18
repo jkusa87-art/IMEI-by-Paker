@@ -11,7 +11,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'paker', privileges: { standard:
 
 function appTitle() {
   try { const I = require(path.join(APP, 'i18n.js')); return I.APP_NAMES[I.pick('', [app.getLocale()])]; }
-  catch { return 'IMEI Check by Paker'; }
+  catch { return 'IMEI and Serial Number Check by Paker'; }
 }
 const OK_URL = /^https?:/i;
 

@@ -1,9 +1,9 @@
 IMEI by Paker – Copyright © 2026 jkusa87-art
 
-PL: Sprawdź IMEI by Paker jest darmowym, wolnym oprogramowaniem na licencji GNU GPL v3 (pełny tekst poniżej).
+PL: Sprawdź IMEI i numer seryjny by Paker jest darmowym, wolnym oprogramowaniem na licencji GNU GPL v3 (pełny tekst poniżej).
 Możesz go używać bezpłatnie w domu, w firmie, w szkole i w urzędzie. Program nie zbiera danych: numery IMEI i seryjne zostają na urządzeniu.
 Nazwa i logo programu nie są objęte licencją GPL – przeróbki muszą używać własnej nazwy.
-EN: IMEI Check by Paker is free software licensed under the GNU GPL v3 (full text below).
+EN: IMEI and Serial Number Check by Paker is free software licensed under the GNU GPL v3 (full text below).
 You may use it free of charge at home, at work, at school and in public offices. It collects no data: IMEI and serial numbers stay on the device.
 The program's name and logo are not covered by the GPL – modified versions must use a different name.
 Kod źródłowy / Source code: https://github.com/jkusa87-art/IMEI-by-Paker

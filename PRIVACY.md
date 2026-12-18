@@ -1,4 +1,4 @@
-# Prywatność – Sprawdź IMEI by Paker
+# Prywatność – Sprawdź IMEI i numer seryjny by Paker
 
 - Program działa bez konta i bez logowania. Nie ma analityki ani śledzenia.
 - **Numery IMEI i seryjne nie są nigdzie wysyłane.** Model telefonu odczytuje się z bazy TAC pobieranej z tej samej strony (tylko plik z pierwszymi 4 cyframi TAC, bez reszty numeru); w wersjach na Windows, Linux i Android baza jest w programie.
@@ -8,5 +8,5 @@
 - Historia sprawdzeń i nazwy wpisane dla nieznanych TAC są zapisane tylko w pamięci przeglądarki/programu na tym urządzeniu. „Wyczyść” je usuwa.
 - Na dole jest pasek z innymi programami Paker (lista pobierana ze strony jkusa87-art.github.io, bez ciasteczek).
 
-# Privacy – IMEI Check by Paker
+# Privacy – IMEI and Serial Number Check by Paker
 No account, no analytics. IMEI and serial numbers never leave the device; only the model name is sent to Wikipedia/Wikimedia Commons. Photos are processed on the device. History stays on the device and can be cleared.

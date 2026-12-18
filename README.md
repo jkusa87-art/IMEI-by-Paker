@@ -1,4 +1,4 @@
-# Sprawdź IMEI by Paker / IMEI Check by Paker — telefon po IMEI, laptop po numerze seryjnym
+# Sprawdź IMEI i numer seryjny by Paker / IMEI and Serial Number Check by Paker — telefon i tablet po IMEI, laptop po numerze seryjnym, sterowniki
 
 Program z rodziny Paker w trzech wersjach ze wspólnym kodem (`shared/`): **strona** (`web/`, działa w przeglądarce i offline po pierwszym wejściu), **komputer** (`desktop/`, Windows i Linux, Electron) i **Android** (`android/`, WebView).
 
@@ -17,6 +17,9 @@ Strona: https://jkusa87-art.github.io/IMEI-by-Paker/
 - z numeru odczytuje fabrykę / kraj i tydzień produkcji (Apple – stary format, HP)
 - przyciski do oficjalnych stron gwarancji i konfiguracji (Dell, Lenovo PSREF, HP PartSurfer, EveryMac); numer kopiuje się sam
 - po wpisaniu modelu: zdjęcie, opis i parametry z Wikipedii
+
+## Sterowniki
+Po sprawdzeniu telefonu, tabletu lub komputera program pokazuje przyciski do oficjalnych stron producenta ze sterownikami i oprogramowaniem (dla Della od razu dla Twojego Service Tagu). Program niczego sam nie pobiera ani nie instaluje.
 
 ## Ze zdjęcia
 Zdjęcie naklejki, pudełka albo ekranu `*#06#` (aparat, plik, przeciągnięcie, Ctrl+V) – program szuka **kodów kreskowych** (ZXing / BarcodeDetector) i **czyta tekst** (Tesseract.js, działa lokalnie). Znajduje IMEI 1 i 2 (sprawdza sumę kontrolną), S/N, MTM, P/N i model. Kamera na żywo sama łapie kod kreskowy.

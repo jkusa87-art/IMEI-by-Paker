@@ -260,6 +260,46 @@
     }
     return L;
   }
+
+  /* Sterowniki: oficjalne strony pobierania (program sam niczego nie pobiera) */
+  function driverLinks(vendor, sn, mtm) {
+    const e = encodeURIComponent;
+    const D = (label, url, copy) => ({ label, url, copy: !!copy });
+    const dr = 'Sterowniki i BIOS';
+    switch (vendor) {
+      case 'dell': return [D('Sterowniki dla Twojego numeru (Dell)', 'https://www.dell.com/support/home/product-support/servicetag/' + e(sn) + '/drivers', false)];
+      case 'lenovo': case 'lenovo-mtm': return [D(dr, 'https://pcsupport.lenovo.com/', true)];
+      case 'hp': return [D(dr, 'https://support.hp.com/drivers', true)];
+      case 'asus': return [D(dr, 'https://www.asus.com/support/download-center/', false)];
+      case 'acer': return [D(dr, 'https://www.acer.com/support/drivers-and-manuals', true)];
+      case 'msi': return [D(dr, 'https://www.msi.com/support/download', false)];
+      case 'microsoft': return [D(dr, 'https://support.microsoft.com/surface', false)];
+      case 'samsung': return [D(dr, 'https://www.samsung.com/support/', false)];
+      case 'huawei': return [D(dr, 'https://consumer.huawei.com/en/support/', false)];
+      case 'toshiba': return [D(dr, 'https://support.dynabook.com/drivers', false)];
+      case 'gigabyte': return [D(dr, 'https://www.gigabyte.com/Support', false)];
+      case 'apple': return [D(dr, 'https://support.apple.com/downloads', false)];
+      default: return [];
+    }
+  }
+
+  /* Telefony i tablety: sterowniki USB oraz program producenta na komputer */
+  function phoneDriverLinks(brand) {
+    const b = String(brand || '').toLowerCase();
+    const L = [];
+    const add = (url) => L.push({ label: 'Sterowniki USB i program na komputer', url });
+    if (/samsung/.test(b)) add('https://developer.samsung.com/android-usb-driver');
+    else if (/apple|iphone|ipad/.test(b)) add('https://support.apple.com/downloads');
+    else if (/huawei|honor/.test(b)) add('https://consumer.huawei.com/en/support/hisuite/');
+    else if (/xiaomi|redmi|poco/.test(b)) add('https://www.mi.com/global/support/');
+    else if (/motorola/.test(b)) add('https://www.motorola.com/us/support');
+    else if (/sony/.test(b)) add('https://www.sony.com/electronics/support/mobile-phones-tablets');
+    else if (/oneplus/.test(b)) add('https://www.oneplus.com/support');
+    else if (/google|pixel/.test(b)) add('https://developer.android.com/studio/run/oem-usb#Drivers');
+    L.push({ label: 'Sterowniki USB dla Androida (producenci)', url: 'https://developer.android.com/studio/run/oem-usb' });
+    return L;
+  }
+
   const VENDORS = { dell: 'Dell', lenovo: 'Lenovo', 'lenovo-mtm': 'Lenovo', hp: 'HP', apple: 'Apple', asus: 'ASUS', acer: 'Acer', msi: 'MSI', microsoft: 'Microsoft Surface', samsung: 'Samsung', huawei: 'Huawei', toshiba: 'Toshiba / Dynabook', gigabyte: 'Gigabyte' };
 
   /* ====================== tekst ze zdjęcia ====================== */
@@ -485,7 +525,7 @@
 
   return {
     luhnDigit, luhnOk, parseImei, RBI, parseSpecs, nice, samsungRegion, brandCountry,
-    guessVendor, decodeSerial, decodeApple, decodeHp, decodeDell, vendorLinks, VENDORS, isLenovoMtm, weekDate,
+    guessVendor, decodeSerial, decodeApple, decodeHp, decodeDell, vendorLinks, driverLinks, phoneDriverLinks, VENDORS, isLenovoMtm, weekDate,
     extractIds, classifyCode, fixDigits,
     cleanWiki, findInfobox, infoboxSpecs, splitTop, titleMatches, SPEC_KEYS,
   };
