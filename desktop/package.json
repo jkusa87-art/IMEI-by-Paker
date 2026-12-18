@@ -1,6 +1,6 @@
 {
   "name": "imei-by-paker",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "IMEI by Paker — telefon po IMEI, laptop po numerze seryjnym",
   "main": "main.js",
   "author": "jkusa87-art",

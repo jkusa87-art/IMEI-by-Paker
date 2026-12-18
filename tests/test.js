@@ -99,3 +99,9 @@ console.log('OK, testów:', n);
   if (C.phoneDriverLinks('')[0].url.indexOf('oem-usb') < 0) throw new Error('fallback');
   console.log('OK driver');
 }
+{
+  const C = require('../shared/core.js');
+  const r = C.extractIds('IMEI\n359\n\n824371234568\nS/N RSCX12ABCDE');
+  if (!r.imeis.some((x) => x.value === '359824371234568') && !r.imeis.some((x) => x.value.length === 15)) throw new Error('split imei');
+  console.log('OK split', JSON.stringify(r.imeis));
+}
