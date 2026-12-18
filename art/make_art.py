@@ -190,7 +190,7 @@ def main():
         s = ic.resize((96, 96), Image.LANCZOS)
         hd.paste(s, (198, 9), s)
         hd.save(os.path.join(inst, 'header.bmp'))
-    print('Grafika gotowa.')
+    print('Art done.')
 
 
 if __name__ == '__main__':

@@ -96,6 +96,8 @@ jobs:
           files: desktop/dist/IMEI-Linux.AppImage
   desktop-windows:
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
     steps:
       - name: Znacznik wydania
         shell: bash
