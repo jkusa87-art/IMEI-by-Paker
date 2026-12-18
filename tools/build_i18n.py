@@ -11,7 +11,7 @@ used |= {u for u in re.findall(r"'([^']+)'", app.split('const SPEC_LABEL = {')[1
 missing = sorted(u for u in used if u not in S)
 bad = [k for k, v in S.items() if len(v) != 13]
 if missing or bad:
-    print('Brak tłumaczeń:', missing, 'Złe długości:', bad); sys.exit(1)
+    print('Missing translations:', missing, 'Bad lengths:', bad); sys.exit(1)
 names = {"pl": "Polski", "en": "English", "de": "Deutsch", "fr": "Français", "es": "Español", "it": "Italiano", "pt": "Português", "nl": "Nederlands", "cs": "Čeština", "sk": "Slovenčina", "uk": "Українська", "ru": "Русский", "tr": "Türkçe", "zh": "中文"}
 d = ',\n'.join('    ' + json.dumps(k, ensure_ascii=False) + ': ' + json.dumps(v, ensure_ascii=False) for k, v in S.items() if k in used)
 js = f'''/* Tłumaczenia interfejsu (plik generowany: tools/build_i18n.py). Kluczem jest tekst polski; kolejność jak w CODES (bez „pl”).
@@ -46,4 +46,4 @@ js = f'''/* Tłumaczenia interfejsu (plik generowany: tools/build_i18n.py). Kluc
 }});
 '''
 open(os.path.join(ROOT, 'shared', 'i18n.js'), 'w', encoding='utf-8').write(js)
-print('i18n.js:', len([k for k in S if k in used]), 'tekstów,', len(js), 'B; nieużywane:', [k for k in S if k not in used])
+print('i18n.js:', len([k for k in S if k in used]), 'texts,', len(js), 'B; unused:', [k for k in S if k not in used])
