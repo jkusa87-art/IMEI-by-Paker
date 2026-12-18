@@ -1,0 +1,11 @@
+{
+  "name": "imei-by-paker-tools",
+  "private": true,
+  "description": "Biblioteki dołączane do programu (OCR i kody kreskowe)",
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "@zxing/library": "0.21.3",
+    "tesseract.js": "5.1.1",
+    "tesseract.js-core": "5.1.1"
+  }
+}

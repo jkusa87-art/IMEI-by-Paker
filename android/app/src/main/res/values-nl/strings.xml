@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">IMEI-controle by Paker</string>
+    <string name="no_camera">Geen cameratoestemming – je kunt het nummer uit een afbeelding lezen.</string>
+    <string name="no_app">Geen app kan dit adres openen</string>
+</resources>

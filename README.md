@@ -1,0 +1,39 @@
+# Sprawdź IMEI by Paker / IMEI Check by Paker — telefon po IMEI, laptop po numerze seryjnym
+
+Program z rodziny Paker w trzech wersjach ze wspólnym kodem (`shared/`): **strona** (`web/`, działa w przeglądarce i offline po pierwszym wejściu), **komputer** (`desktop/`, Windows i Linux, Electron) i **Android** (`android/`, WebView).
+
+Strona: https://jkusa87-art.github.io/IMEI-by-Paker/
+
+## Telefon – po numerze IMEI
+- sprawdza cyfrę kontrolną (Luhn), dopisuje ją do 14 cyfr, rozpoznaje IMEISV (16 cyfr, wersja oprogramowania SVN)
+- rozkłada numer: TAC, numer seryjny, cyfra kontrolna, organ, który nadał TAC (BABT, PTCRB, TAF…)
+- **model i producent** z bazy ponad 270 000 kodów TAC (aktualizowana co tydzień), oznaczenie (np. SM-S926B, A3108), rok premiery, układ, rynek (np. litera wersji Samsunga), kraj producenta
+- **zdjęcie, opis i parametry** z Wikipedii w języku użytkownika: premiera, system fabryczny i najnowszy, układ, RAM, pamięć, ekran, bateria, aparaty, wymiary, waga, sieci
+- gdy TAC-u nie ma w bazie: wpisujesz nazwę telefonu, a program zapamięta ją dla tego TAC na urządzeniu
+- odnośniki: imei.info (blokada/kradzież), GSMArena (pełna specyfikacja), gwarancja Apple
+
+## Komputer – po numerze seryjnym
+- rozpoznaje producenta po formacie numeru: Dell (Service Tag + Express Service Code), Lenovo (S/N i MTM), HP, Apple, Acer, ASUS, MSI, Microsoft Surface, Samsung
+- z numeru odczytuje fabrykę / kraj i tydzień produkcji (Apple – stary format, HP)
+- przyciski do oficjalnych stron gwarancji i konfiguracji (Dell, Lenovo PSREF, HP PartSurfer, EveryMac); numer kopiuje się sam
+- po wpisaniu modelu: zdjęcie, opis i parametry z Wikipedii
+
+## Ze zdjęcia
+Zdjęcie naklejki, pudełka albo ekranu `*#06#` (aparat, plik, przeciągnięcie, Ctrl+V) – program szuka **kodów kreskowych** (ZXing / BarcodeDetector) i **czyta tekst** (Tesseract.js, działa lokalnie). Znajduje IMEI 1 i 2 (sprawdza sumę kontrolną), S/N, MTM, P/N i model. Kamera na żywo sama łapie kod kreskowy.
+
+## Prywatność
+Numery IMEI i seryjne nie wychodzą z urządzenia. Do Wikipedii trafia tylko nazwa modelu. Gwarancję sprawdzasz sam na stronie producenta. Historia jest tylko na urządzeniu. Szczegóły: `PRIVACY.md`.
+
+**Języki (14):** polski, angielski, niemiecki, francuski, hiszpański, włoski, portugalski, niderlandzki, czeski, słowacki, ukraiński, rosyjski, turecki, chiński (teksty: `tools/strings.py`).
+
+## Budowanie
+`./sync.sh` tworzy pliki generowane (teksty `i18n.js`, grafika z `art/make_art.py`, baza TAC z `tools/build-tac.js`, biblioteki OCR z `tools/fetch-libs.js`) i kopiuje `shared/` do `web/`, `desktop/app/` i zasobów Androida. Potrzebne: Node 22, Python 3 z Pillow.
+- Strona: `./sync.sh`, potem otwórz `web/` przez serwer https lub `localhost`
+- Komputer: `./sync.sh && cd desktop && npm install && npm start`
+- Android: `./sync.sh && cd android && gradle assembleDebug`
+- Testy: `node tests/test.js`
+
+## Wydanie
+Gałąź `wydaj-vX.Y.Z` albo tag `vX.Y.Z` – workflow `Release` buduje `IMEI-Windows.exe`, `IMEI-Android.apk` i `IMEI-Linux.AppImage`. Workflow `Strona` publikuje `web/` co tydzień ze świeżą bazą TAC.
+
+Autor: jkusa87-art · Licencja: GPL v3 (`LICENSE.txt`) · Biblioteki i dane: `THIRD-PARTY-NOTICES.txt`
