@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">IMEI 查询 by Paker</string>
+    <string name="app_name">IMEI 与序列号查询 by Paker</string>
     <string name="no_camera">没有相机权限,可以从图片中识别号码。</string>
     <string name="no_app">没有可打开此地址的应用</string>
 </resources>

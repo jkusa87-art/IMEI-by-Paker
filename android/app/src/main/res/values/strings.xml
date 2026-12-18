@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">IMEI Check by Paker</string>
+    <string name="app_name">IMEI and Serial Number Check by Paker</string>
     <string name="no_camera">No camera permission – you can read the number from a picture.</string>
     <string name="no_app">No app can open this address</string>
 </resources>

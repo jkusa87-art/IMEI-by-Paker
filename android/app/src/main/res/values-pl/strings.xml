@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Sprawdź IMEI by Paker</string>
+    <string name="app_name">Sprawdź IMEI i numer seryjny by Paker</string>
     <string name="no_camera">Brak dostępu do aparatu – numer możesz odczytać ze zdjęcia.</string>
     <string name="no_app">Brak aplikacji, która otworzy ten adres</string>
 </resources>

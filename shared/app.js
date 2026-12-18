@@ -1,4 +1,5 @@
 /* IMEI by Paker — interfejs (strona, Electron, WebView Androida). GPL-3.0, (C) 2026 jkusa87-art */
+// Etykiety z core.js (dla skryptu tłumaczeń): T('Sterowniki i BIOS') T('Sterowniki dla Twojego numeru (Dell)') T('Sterowniki USB i program na komputer') T('Sterowniki USB dla Androida (producenci)')
 (function () {
   'use strict';
   const C = window.PakerIMEI, I = window.PakerI18n;
@@ -29,10 +30,10 @@
   $('#app').innerHTML = `
   <header>
     <img class="logo" src="icon.png" alt="">
-    <div class="ttl"><h1>${esc(NAME)}</h1><small>${T('telefon po IMEI, laptop po numerze seryjnym')}</small></div>
+    <div class="ttl"><h1>${esc(NAME)}</h1><small>${T('telefon i tablet po IMEI, laptop po numerze seryjnym, sterowniki')}</small></div>
   </header>
   <nav class="tabsbar" role="tablist">
-    <button class="mtab on" id="tabPhone" role="tab" aria-selected="true">📱 ${T('Telefon (IMEI)')}</button>
+    <button class="mtab on" id="tabPhone" role="tab" aria-selected="true">📱 ${T('Telefon / tablet (IMEI)')}</button>
     <button class="mtab" id="tabPc" role="tab" aria-selected="false">💻 ${T('Komputer (numer seryjny)')}</button>
   </nav>
   <main>
@@ -349,6 +350,8 @@
     if (q) links.push(linkBtn(T('Pełna specyfikacja (GSMArena)'), 'https://www.gsmarena.com/results.php3?sQuickSearch=yes&sName=' + encodeURIComponent(q.replace(/^Apple\s+/i, ''))));
     if (/apple/i.test(brand)) links.push(linkBtn(T('Gwarancja Apple'), 'https://checkcoverage.apple.com/', ''));
     $('#links').innerHTML = sect(T('Sprawdź też'), `<div class="row">${links.join('')}</div><p class="note">${T('Czy telefon jest zgłoszony jako skradziony lub zablokowany przez operatora, sprawdzają płatne bazy – program tego nie wie.')}</p>`);
+    const dl = C.phoneDriverLinks(brand || (t && t.brand) || '').map((l) => linkBtn(T(l.label), l.url, '')).join('');
+    $('#links').innerHTML += sect(T('Sterowniki i oprogramowanie'), `<div class="row">${dl}</div><p class="note">${T('Przyciski otwierają oficjalne strony producentów, skąd pobierasz najnowsze sterowniki. Program niczego nie pobiera ani nie instaluje sam, więc nie dostaniesz przestarzałej ani podejrzanej wersji.')}</p>`);
     wireLinks($('#links'));
     if (p.ok || t) addHist({ t: 'phone', v: p.imei, n: name });
     if (name) {
@@ -389,11 +392,13 @@
     const links = vendor ? C.vendorLinks(vendor, sn, isMtm ? dec.mtm : '') : [];
     const LBL = { warranty: T('Sprawdź gwarancję'), config: T('Konfiguracja'), psref: T('Specyfikacja (PSREF)'), partsurfer: T('Części i konfiguracja (HP PartSurfer)'), everymac: T('Model po numerze (EveryMac)') };
     const lk = links.filter((l) => !l.same).map((l) => linkBtn(LBL[l.k] || l.k, l.url, l.copy ? sn : '')).join('');
+    const dls = vendor ? C.driverLinks(vendor, sn, isMtm ? dec.mtm : '').map((l) => linkBtn(T(l.label), l.url, l.copy ? sn : '')).join('') : '';
+    const drv = vendor ? sect(T('Sterowniki i oprogramowanie'), `<div class="row">${dls}</div><p class="note">${T('Przyciski otwierają oficjalne strony producentów, skąd pobierasz najnowsze sterowniki. Program niczego nie pobiera ani nie instaluje sam, więc nie dostaniesz przestarzałej ani podejrzanej wersji.')}</p>`) : '';
     const warr = sect(T('Gwarancja i pełna konfiguracja'), (lk ? `<div class="row">${lk}</div>` : `<p class="mut">${T('Wybierz producenta z listy, aby zobaczyć odnośniki.')}</p>`)
       + `<p class="note">${T('Producenci nie udostępniają danych o gwarancji innym programom. Przycisk kopiuje numer i otwiera oficjalną stronę – wklej go tam (Ctrl+V).')}</p>`);
     const q = model;
     res.innerHTML = `<div class="hero"><div class="photo" id="photo"><span class="noimg">💻</span></div><div class="htxt"><h3>${esc(model || vName || T('Komputer'))}</h3><div class="chips">${vName && model ? `<span class="chip">${esc(vName)}</span>` : ''}<span class="chip">${esc(sn)}</span></div>${guessTxt}</div></div>`
-      + sect(T('Co mówi numer'), kv(rows)) + warr
+      + sect(T('Co mówi numer'), kv(rows)) + warr + drv
       + sect(T('Opis i parametry'), q ? '<div id="wiki"></div>' : `<p class="mut">${T('Wpisz model w polu „Model”, aby zobaczyć zdjęcie, opis i parametry. Model znajdziesz na naklejce albo na stronie producenta po sprawdzeniu numeru.')}</p>`);
     wireLinks(res);
     addHist({ t: 'pc', v: sn, n: [vName, model].filter(Boolean).join(' '), vendor: vendorSel.value, model });

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Verificar IMEI by Paker</string>
+    <string name="app_name">Verificar IMEI e número de série by Paker</string>
     <string name="no_camera">Sem permissão da câmara – pode ler o número a partir de uma imagem.</string>
     <string name="no_app">Nenhuma aplicação pode abrir este endereço</string>
 </resources>

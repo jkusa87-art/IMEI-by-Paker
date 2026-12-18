@@ -1,4 +1,4 @@
-# IMEI Check by Paker — phone by IMEI, laptop by serial number
+# IMEI and Serial Number Check by Paker — phone by IMEI, laptop by serial number
 
 A Paker family program in three versions sharing one code base (`shared/`): **web** (`web/`, works offline after the first visit), **desktop** (`desktop/`, Windows and Linux, Electron) and **Android** (`android/`, WebView).
 

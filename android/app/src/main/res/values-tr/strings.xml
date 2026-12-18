@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">IMEI Sorgulama by Paker</string>
+    <string name="app_name">IMEI ve Seri No Sorgulama by Paker</string>
     <string name="no_camera">Kamera izni yok – numarayı bir resimden okuyabilirsiniz.</string>
     <string name="no_app">Bu adresi açacak uygulama yok</string>
 </resources>

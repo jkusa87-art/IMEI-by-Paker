@@ -88,3 +88,14 @@ Text`;
   assert.strictEqual(C.titleMatches('Samsung Galaxy S24', 'Samsung Galaxy S23'), 0);
 });
 console.log('OK, testów:', n);
+// sterowniki
+{
+  const C = require('../shared/core.js');
+  const d = C.driverLinks('dell', 'ABC1234', '');
+  if (!/servicetag\/ABC1234\/drivers$/.test(d[0].url)) throw new Error('dell drivers');
+  if (!C.driverLinks('hp', '5CD1234XYZ', '').length) throw new Error('hp drivers');
+  const p = C.phoneDriverLinks('Samsung');
+  if (!/samsung/.test(p[0].url) || p.length < 2) throw new Error('phone drivers');
+  if (C.phoneDriverLinks('')[0].url.indexOf('oem-usb') < 0) throw new Error('fallback');
+  console.log('OK driver');
+}
