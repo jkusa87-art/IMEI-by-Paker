@@ -497,6 +497,63 @@
     return c;
   }
 
+  const clone = (c) => { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); return o; };
+  /* Grawer i słaby nadruk: odejmujemy rozmyte tło (równa nierówne oświetlenie i odblaski), rozciągamy kontrast;
+     inv = jasny napis na ciemnym tle zamieniamy na ciemny na jasnym, który Tesseract czyta najlepiej */
+  function enhance(c, inv, rad) {
+    const w = c.width, h = c.height, g = c.getContext('2d');
+    const sm = document.createElement('canvas'); sm.width = Math.max(8, Math.round(w / 18)); sm.height = Math.max(8, Math.round(h / 18));
+    const sg = sm.getContext('2d'); sg.imageSmoothingQuality = 'high'; sg.drawImage(c, 0, 0, sm.width, sm.height);
+    const bgc = document.createElement('canvas'); bgc.width = w; bgc.height = h;
+    const bg2 = bgc.getContext('2d'); bg2.imageSmoothingEnabled = true; bg2.imageSmoothingQuality = 'high'; bg2.drawImage(sm, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h), a = d.data, b = bg2.getImageData(0, 0, w, h).data;
+    const n = w * h, diff = new Float32Array(n), hist = new Uint32Array(512), gr = new Float32Array(n);
+    for (let i = 0, j = 0; i < a.length; i += 4, j++) gr[j] = (a[i] * 299 + a[i + 1] * 587 + a[i + 2] * 114) / 1000;
+    // lekkie wygładzenie 3x3 (usuwa ziarno matrycy, które zagłusza słaby grawer); przy powiększeniu mocniejsze
+    let sg3 = gr;
+    for (let k = 0; k < (rad || 1); k++) {
+      const nx = new Float32Array(n);
+      for (let y = 0; y < h; y++) {
+        const y0 = Math.max(0, y - 1) * w, y1 = y * w, y2 = Math.min(h - 1, y + 1) * w;
+        for (let x = 0; x < w; x++) {
+          const xa = Math.max(0, x - 1), xb = Math.min(w - 1, x + 1);
+          nx[y1 + x] = (sg3[y0 + xa] + sg3[y0 + x] + sg3[y0 + xb] + sg3[y1 + xa] + sg3[y1 + x] + sg3[y1 + xb] + sg3[y2 + xa] + sg3[y2 + x] + sg3[y2 + xb]) / 9;
+        }
+      }
+      sg3 = nx;
+    }
+    for (let i = 0, j = 0; i < a.length; i += 4, j++) {
+      const bb = (b[i] * 299 + b[i + 1] * 587 + b[i + 2] * 114) / 1000;
+      const df = sg3[j] - bb; diff[j] = df; hist[Math.max(0, Math.min(511, Math.round(df) + 256))]++;
+    }
+    let lo = 0, hi = 511, acc = 0;
+    for (let i = 0; i < 512; i++) { acc += hist[i]; if (acc >= n * 0.01) { lo = i; break; } }
+    acc = 0;
+    for (let i = 511; i >= 0; i--) { acc += hist[i]; if (acc >= n * 0.01) { hi = i; break; } }
+    const span = Math.max(16, hi - lo);
+    for (let i = 0, j = 0; i < a.length; i += 4, j++) {
+      let v = ((Math.round(diff[j]) + 256 - lo) / span) * 255;
+      v = Math.max(0, Math.min(255, v)); if (inv) v = 255 - v;
+      a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255;
+    }
+    g.putImageData(d, 0, 0);
+    return c;
+  }
+  function scaleTo(src, longSide) {
+    const k = longSide / Math.max(src.width, src.height), o = document.createElement('canvas');
+    o.width = Math.round(src.width * k); o.height = Math.round(src.height * k);
+    const c = o.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(src, 0, 0, o.width, o.height);
+    return o;
+  }
+  function tile(src, tx, ty, nx, ny, up) { // fragment zdjęcia z zakładką, powiększony – dla drobnego napisu
+    const W = src.width, H = src.height, ow = W * 0.12, oh = H * 0.12;
+    const x0 = Math.max(0, (W / nx) * tx - ow), y0 = Math.max(0, (H / ny) * ty - oh);
+    const x1 = Math.min(W, (W / nx) * (tx + 1) + ow), y1 = Math.min(H, (H / ny) * (ty + 1) + oh);
+    const o = document.createElement('canvas'); o.width = Math.round((x1 - x0) * up); o.height = Math.round((y1 - y0) * up);
+    const c = o.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(src, x0, y0, x1 - x0, y1 - y0, 0, 0, o.width, o.height);
+    return o;
+  }
+
   let busy = false;
   async function processImage(src) {
     if (busy) return;
@@ -523,9 +580,20 @@
       if (!enough || !codes.length) {
         ocrMsg(T('Rozpoznaję tekst… (pierwszy raz pobieram moduł, ok. 10 MB)'));
         const w = await getWorker();
-        ocrMsg(T('Rozpoznaję tekst…'));
-        const r = await w.recognize(preprocess(toCanvas(canvas, 2000)));
-        addFrom(C.extractIds(r.data.text || ''));
+        const done = () => (tab === 'phone' ? found.imeis.length >= 1 : found.serials.some((x) => x.kind === 'sn' || x.kind === 'code'));
+        const base = toCanvas(canvas, 2000);
+        // kolejne podejścia: zwykłe, wyrównane tło (dwie polaryzacje), potem powiększone fragmenty (grawer, drobny druk)
+        const passes = [() => preprocess(clone(base)), () => enhance(scaleTo(canvas, 2000), false, 1), () => enhance(scaleTo(canvas, 2000), true, 1),
+          () => enhance(scaleTo(canvas, 1600), false, 1), () => enhance(scaleTo(canvas, 2400), false, 2), () => enhance(scaleTo(canvas, 3000), false, 3)];
+        for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) {
+          passes.push(() => enhance(tile(canvas, tx, ty, 2, 2, 1.7), false, 2));
+          passes.push(() => enhance(tile(canvas, tx, ty, 2, 2, 1.7), true, 2));
+        }
+        for (let i = 0; i < passes.length && !done(); i++) {
+          ocrMsg(T('Rozpoznaję tekst…') + ' (' + (i + 1) + '/' + passes.length + ')');
+          const r = await w.recognize(passes[i]());
+          addFrom(C.extractIds(r.data.text || ''));
+        }
       }
       setBar(1);
       showCands(found);
@@ -539,7 +607,7 @@
     const KIND = { sn: 'S/N', mtm: 'MTM', pn: 'P/N', code: T('kod kreskowy') };
     f.serials.forEach((x) => items.push({ t: 'pc', v: x.value, l: KIND[x.kind] || 'S/N', kind: x.kind }));
     const mine = items.filter((x) => x.t === tab);
-    if (!items.length) { ocrMsg(T('Nie znalazłem numeru na zdjęciu. Zrób ostrzejsze zdjęcie z bliska, prosto, bez odblasków – albo wpisz numer ręcznie.')); return; }
+    if (!items.length) { ocrMsg(T('Nie znalazłem numeru na zdjęciu. Zrób ostrzejsze zdjęcie z bliska, prosto, bez odblasków – albo wpisz numer ręcznie.') + ' ' + T('Przy wygrawerowanym numerze oświetl telefon z boku i zrób zdjęcie z bliska.')); return; }
     ocrMsg(T('Znalezione numery – kliknij, aby sprawdzić:'));
     $('#cands').innerHTML = items.map((x, i) => `<button class="cand${x.t === tab ? '' : ' other'}" data-i="${i}"><small>${esc(x.l)}</small>${esc(x.v)}</button>`).join('')
       + (f.models.length ? `<div class="mut small">${T('Model z naklejki')}: ${f.models.map((m) => `<button class="lnk" data-m="${esc(m)}">${esc(m)}</button>`).join(', ')}</div>` : '');

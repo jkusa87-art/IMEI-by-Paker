@@ -345,6 +345,18 @@
       const reMo = /(?:^|[^A-Z])MODEL\s*(?:NO\.?|NAME|NUMBER)?\s*[:#.]?\s*([A-Z0-9][A-Z0-9 \-\/+]{2,30})/g;
       while ((m = reMo.exec(line))) { const v = m[1].trim(); if (v.length >= 3) res.models.push(v); }
     }
+    // numer rozbity na fragmenty w kilku liniach (rozpoznany tekst z grawera): sklejamy sąsiednie grupy cyfr
+    if (/IMEI|1MEI|IME1|MEID/.test(String(text || '').toUpperCase())) {
+      const toks = String(text || '').match(/\d{3,}/g) || [];
+      for (let a = 0; a < toks.length; a++) {
+        let acc = '';
+        for (let b = a; b < Math.min(toks.length, a + 4); b++) {
+          acc += toks[b];
+          if (acc.length === 15) { if (b > a) addImei(acc, ''); break; }
+          if (acc.length > 15) break;
+        }
+      }
+    }
     return res;
   }
   /* Zawartość kodu kreskowego: czysty IMEI albo numer seryjny */
