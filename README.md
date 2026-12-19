@@ -7,7 +7,7 @@ Strona: https://jkusa87-art.github.io/IMEI-by-Paker/
 ## Telefon – po numerze IMEI
 - sprawdza cyfrę kontrolną (Luhn), dopisuje ją do 14 cyfr, rozpoznaje IMEISV (16 cyfr, wersja oprogramowania SVN)
 - rozkłada numer: TAC, numer seryjny, cyfra kontrolna, organ, który nadał TAC (BABT, PTCRB, TAF…)
-- **model i producent** z bazy ponad 270 000 kodów TAC (aktualizowana co tydzień), oznaczenie (np. SM-S926B, A3108), rok premiery, układ, rynek (np. litera wersji Samsunga), kraj producenta
+- **model i producent** z bazy ponad 270 000 kodów TAC (z przypiętej, wersjonowanej bazy społecznościowej), oznaczenie (np. SM-S926B, A3108), rok premiery, układ, rynek (np. litera wersji Samsunga), kraj producenta
 - **zdjęcie, opis i parametry** z Wikipedii w języku użytkownika: premiera, system fabryczny i najnowszy, układ, RAM, pamięć, ekran, bateria, aparaty, wymiary, waga, sieci
 - gdy TAC-u nie ma w bazie: wpisujesz nazwę telefonu, a program zapamięta ją dla tego TAC na urządzeniu
 - odnośniki: imei.info (blokada/kradzież), GSMArena (pełna specyfikacja), gwarancja Apple
@@ -15,7 +15,7 @@ Strona: https://jkusa87-art.github.io/IMEI-by-Paker/
 ## Komputer – po numerze seryjnym
 - rozpoznaje producenta po formacie numeru: Dell (Service Tag + Express Service Code), Lenovo (S/N i MTM), HP, Apple, Acer, ASUS, MSI, Microsoft Surface, Samsung
 - z numeru odczytuje fabrykę / kraj i tydzień produkcji (Apple – stary format, HP)
-- przyciski do oficjalnych stron gwarancji i konfiguracji (Dell, Lenovo PSREF, HP PartSurfer, EveryMac); numer kopiuje się sam
+- przyciski do oficjalnych stron gwarancji i konfiguracji (Dell, Lenovo PSREF, HP PartSurfer, EveryMac); numer jest kopiowany lub przekazywany po potwierdzeniu
 - po wpisaniu modelu: zdjęcie, opis i parametry z Wikipedii
 
 ## Sterowniki
@@ -25,7 +25,7 @@ Po sprawdzeniu telefonu, tabletu lub komputera program pokazuje przyciski do ofi
 Zdjęcie naklejki, pudełka albo ekranu `*#06#` (aparat, plik, przeciągnięcie, Ctrl+V) – program szuka **kodów kreskowych** (ZXing / BarcodeDetector) i **czyta tekst** (Tesseract.js, działa lokalnie). Znajduje IMEI 1 i 2 (sprawdza sumę kontrolną), S/N, MTM, P/N i model. Kamera na żywo sama łapie kod kreskowy.
 
 ## Prywatność
-Numery IMEI i seryjne nie wychodzą z urządzenia. Do Wikipedii trafia tylko nazwa modelu. Gwarancję sprawdzasz sam na stronie producenta. Historia jest tylko na urządzeniu. Szczegóły: `PRIVACY.md`.
+Analiza jest lokalna; odnośniki, które przekazują pełny numer, wymagają potwierdzenia. Do Wikipedii trafia nazwa modelu. Historia jest opcjonalna i maskowana na ekranie. Szczegóły: `PRIVACY.md`.
 
 **Języki (14):** polski, angielski, niemiecki, francuski, hiszpański, włoski, portugalski, niderlandzki, czeski, słowacki, ukraiński, rosyjski, turecki, chiński (teksty: `tools/strings.py`).
 
@@ -37,6 +37,8 @@ Numery IMEI i seryjne nie wychodzą z urządzenia. Do Wikipedii trafia tylko naz
 - Testy: `node tests/test.js`
 
 ## Wydanie
-Gałąź `wydaj-vX.Y.Z` albo tag `vX.Y.Z` – workflow `Release` buduje `IMEI-Windows.exe`, `IMEI-Android.apk` i `IMEI-Linux.AppImage`. Workflow `Strona` publikuje `web/` co tydzień ze świeżą bazą TAC.
+Gałąź `wydaj-vX.Y.Z` albo tag `vX.Y.Z` – workflow `Release` buduje `IMEI-Windows.exe`, `IMEI-Android.apk` i `IMEI-Linux.AppImage`. Workflow `Strona` publikuje `web/` ze sprawdzonej wersji bazy. CI testuje trzy platformy, sprawdza monotoniczną wersję i podpis APK oraz publikuje wszystkie instalatory z SHA256SUMS razem.
+
+Baza TAC: źródło [MoazEb/tac-database](https://github.com/MoazEb/tac-database) deklaruje MIT, lecz jest złożone z danych społecznościowych i zewnętrznych. Nie jest oficjalną bazą GSMA i nie potwierdza oryginalności, legalności, kradzieży ani blokady operatora. Data i skrót rewizji widoczne w wyniku. Nie przeprowadzono niezależnej weryfikacji praw do poszczególnych danych źródłowych. Aktualizacja: po przeglądzie źródeł zmień commit, datę i Git blob w `tools/build-tac.js`, zwiększ wersję cache w `web/sw.js` i wykonaj `TAC_REFRESH=1 ./sync.sh`. Konflikty TAC są wyświetlane jako wiele rekordów, bez automatycznego wyboru.
 
 Autor: jkusa87-art · Licencja: GPL v3 (`LICENSE.txt`) · Biblioteki i dane: `THIRD-PARTY-NOTICES.txt`

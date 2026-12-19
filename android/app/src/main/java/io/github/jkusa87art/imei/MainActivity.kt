@@ -2,6 +2,7 @@ package io.github.jkusa87art.imei
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -12,6 +13,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.webkit.JsResult
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
@@ -36,8 +38,11 @@ class MainActivity : Activity() {
         const val REQ_CAM = 11
         const val REQ_FILE = 12
         const val HOST = "appassets.androidplatform.net"
-        val OK_SCHEME = Regex("^https?:", RegexOption.IGNORE_CASE)
+
     }
+
+    private fun local(uri: Uri): Boolean = uri.scheme == "https" && uri.host == HOST && (uri.port == -1 || uri.port == 443)
+    private fun cameraOnly(request: PermissionRequest): Boolean = local(request.origin) && request.resources.size == 1 && request.resources[0] == PermissionRequest.RESOURCE_VIDEO_CAPTURE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,23 +63,35 @@ class MainActivity : Activity() {
         s.mediaPlaybackRequiresUserGesture = false
         s.allowFileAccess = false
         s.allowContentAccess = false
+        s.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                loader.shouldInterceptRequest(request.url)
+                loader.shouldInterceptRequest(request.url) ?: if (local(request.url)) WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(byteArrayOf())) else null
 
             // przejścia poza aplikację otwieramy w przeglądarce
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                if (request.url.host == HOST) return false
-                openExternal(request.url.toString())
+                if (local(request.url) && request.url.path?.startsWith("/assets/") == true) return false
+                if (request.isForMainFrame) openExternal(request.url.toString())
                 return true
             }
         }
 
         web.webChromeClient = object : WebChromeClient() {
+            override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                if (!local(Uri.parse(url))) { result.cancel(); return true }
+                AlertDialog.Builder(this@MainActivity)
+                    .setMessage(message)
+                    .setPositiveButton(android.R.string.ok) { _, _ -> result.confirm() }
+                    .setNegativeButton(android.R.string.cancel) { _, _ -> result.cancel() }
+                    .setOnCancelListener { result.cancel() }
+                    .show()
+                return true
+            }
+
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
-                    if (request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
+                    if (cameraOnly(request) && pendingPerm == null) {
                         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                             request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
                         } else {
@@ -85,6 +102,10 @@ class MainActivity : Activity() {
                         request.deny()
                     }
                 }
+            }
+
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                if (pendingPerm === request) pendingPerm = null
             }
 
             override fun onShowFileChooser(webView: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
@@ -120,7 +141,7 @@ class MainActivity : Activity() {
             val r = pendingPerm
             pendingPerm = null
             if (r != null) {
-                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                if (cameraOnly(r) && local(Uri.parse(web.url ?: "")) && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                     r.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
                 } else {
                     r.deny()
@@ -140,6 +161,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        pendingPerm?.deny(); pendingPerm = null
+        fileCb?.onReceiveValue(null); fileCb = null
         web.removeJavascriptInterface("PakerAndroid")
         web.destroy()
         super.onDestroy()
@@ -150,7 +173,8 @@ class MainActivity : Activity() {
     private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
 
     private fun openExternal(url: String) {
-        if (!OK_SCHEME.containsMatchIn(url)) return
+        val uri = Uri.parse(url)
+        if (uri.scheme != "https" || uri.host.isNullOrEmpty() || uri.userInfo != null) return
         runOnUiThread {
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -176,7 +200,9 @@ class MainActivity : Activity() {
         fun copyText(text: String) {
             runOnUiThread {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("IMEI by Paker", text))
+                val clip = ClipData.newPlainText("IMEI by Paker", text)
+                if (android.os.Build.VERSION.SDK_INT >= 24) clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+                cm.setPrimaryClip(clip)
             }
         }
     }

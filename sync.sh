@@ -10,6 +10,7 @@ if [ ! -f shared/tac/meta.json ] || [ "$TAC_REFRESH" = "1" ]; then node tools/bu
 if [ ! -f shared/zxing.min.js ] || [ ! -f shared/ocr/eng.traineddata.gz ]; then
   (cd tools && npm install --no-audit --no-fund --silent) && node tools/fetch-libs.js
 fi
+cp THIRD-PARTY-NOTICES.txt shared/THIRD-PARTY-NOTICES.txt
 for d in web desktop/app android/app/src/main/assets; do
   mkdir -p "$d"
   rm -rf "$d/tac" "$d/ocr"

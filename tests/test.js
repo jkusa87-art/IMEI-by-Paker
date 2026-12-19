@@ -105,3 +105,27 @@ console.log('OK, testów:', n);
   if (!r.imeis.some((x) => x.value === '359824371234568') && !r.imeis.some((x) => x.value.length === 15)) throw new Error('split imei');
   console.log('OK split', JSON.stringify(r.imeis));
 }
+t('TAC conflicts, missing records and source integrity', () => {
+  const B = require('../tools/build-tac');
+  const data = B.build('Brand,TAC,SPECS\r\n"ACME",12345678,"A, 2025"\r\nACME,12345678,B\r\nACME,12345678,B\r\nACME,12345679,C\r\n');
+  assert.strictEqual(data.count, 2);
+  assert.strictEqual(data.ambiguous, 1);
+  assert.strictEqual(C.tacRecord(data.shards['1234']['12345678']).ambiguous.length, 2);
+  assert.strictEqual(C.tacRecord(data.shards['1234']['12345679']).specs, 'C');
+  assert.strictEqual(C.tacRecord(undefined), null);
+  assert.throws(() => B.parseCsv('A,B\n"bad'));
+  assert.strictEqual(B.gitBlobHash(Buffer.from('test\n')), '9daeafb9864cf43055ae93beb0afd6c7d144bfa4');
+});
+t('privacy and IMEISV', () => {
+  assert.strictEqual(C.maskId('123456789012345'), '•••• 2345');
+  assert.ok(C.containsIdentifier('https://www.dell.com/servicetag/ABC%31%32%33%34', 'ABC1234'));
+  assert.strictEqual(C.externalUrl('https://example.com').hostname, 'example.com');
+  assert.strictEqual(C.externalUrl('https://example.net@evil.example/'), null);
+  assert.strictEqual(C.externalUrl('http://example.com'), null);
+  const x = C.parseImei('4901542032375189');
+  assert.ok(x.isSv && x.added);
+  assert.strictEqual(x.svn, '89');
+  assert.strictEqual(C.parseImei('abc490154203237518').ok, false);
+  assert.strictEqual(C.classifyCode('4901542032375189').value, '4901542032375189');
+});
+console.log('OK, testów łącznie:', n);

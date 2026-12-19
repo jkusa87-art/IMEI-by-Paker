@@ -1,12 +1,22 @@
-/* Działa offline: interfejs od razu w pamięci, a baza TAC i moduł OCR – po pierwszym użyciu. */
-const C = 'paker-imei-v2', F = ['./', 'index.html', 'i18n.js', 'core.js', 'app.js', 'style.css', 'paker-theme.js', 'paker-ads.js', 'icon.png', 'icon-anim.webp', 'manifest.webmanifest'];
-self.addEventListener('install', (e) => e.waitUntil(caches.open(C).then((c) => c.addAll(F)).then(() => self.skipWaiting())));
-self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
-self.addEventListener('fetch', (e) => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then((r) => {
-    if (r.ok && /\/(tac|ocr)\/|zxing/.test(u.pathname)) { const cl = r.clone(); caches.open(C).then((c) => c.put(e.request, cl)); }
+/* Cache only app-owned paths; never cache identifiers from the URL. */
+const C = 'paker-imei-v3', F = ['./', 'index.html', 'i18n.js', 'core.js', 'app.js', 'style.css', 'paker-theme.js', 'paker-ads.js', 'icon.png', 'icon-anim.webp', 'manifest.webmanifest', 'tac/meta.json'];
+self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('paker-imei-') && k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url), scope = new URL(self.registration.scope);
+  if (e.request.method !== 'GET' || u.origin !== scope.origin || !u.pathname.startsWith(scope.pathname)) return;
+  if (e.request.mode === 'navigate' && u.search) {
+    // Serve the generic app shell; preserve the browser URL for local processing.
+    const shell = new URL('index.html', scope).href;
+    e.respondWith(fetch(shell, {referrerPolicy:'no-referrer'}).catch(() => caches.open(C).then(c => c.match(shell))));
+    return;
+  }
+  if (u.search) return;
+  e.respondWith(fetch(e.request).then(r => {
+    if (r.ok) {
+      const cl = r.clone();
+      caches.open(C).then(c => c.put(e.request, cl)).catch(() => {});
+    }
     return r;
-  }).catch(() => caches.match(e.request)));
+  }).catch(async () => (await (await caches.open(C)).match(e.request)) || new Response('Unavailable offline', {status:503})));
 });
