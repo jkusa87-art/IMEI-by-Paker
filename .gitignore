@@ -24,3 +24,5 @@ android/app/build/
 android/local.properties
 __pycache__/
 tools/package-lock.json
+shared/THIRD-PARTY-NOTICES.txt
+/desktop/installer/uninstall-files.nsh
