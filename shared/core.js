@@ -29,13 +29,14 @@
 
   /* Analiza wpisanego numeru: 14 cyfr (bez kontrolnej), 15 (IMEI), 16 (IMEISV) */
   function parseImei(raw) {
-    const digits = String(raw || '').replace(/\D/g, '');
+    const input = String(raw || '').trim();
+    const digits = input.replace(/[\s-]/g, '');
     const r = { input: digits, ok: false, imei: '', tac: '', snr: '', check: '', svn: '', expected: '', error: '' };
+    if (!/^\d+$/.test(digits)) { r.error = 'length'; return r; }
     if (digits.length === 14) { r.imei = digits + luhnDigit(digits); r.added = true; }
     else if (digits.length === 15) r.imei = digits;
     else if (digits.length === 16) {
-      if (luhnOk(digits.slice(0, 15)) && !luhnOk(digits.slice(1))) r.imei = digits.slice(0, 15);
-      else { r.imei = digits.slice(0, 14) + luhnDigit(digits.slice(0, 14)); r.svn = digits.slice(14); r.isSv = true; }
+      r.imei = digits.slice(0, 14) + luhnDigit(digits.slice(0, 14)); r.svn = digits.slice(14); r.isSv = true; r.added = true;
     } else { r.error = 'length'; return r; }
     r.tac = r.imei.slice(0, 8); r.snr = r.imei.slice(8, 14); r.check = r.imei[14];
     r.expected = luhnDigit(r.imei.slice(0, 14));
@@ -46,6 +47,25 @@
     return r;
   }
 
+  function maskId(raw) {
+    const value = String(raw || '');
+    return value.length > 4 ? '•••• ' + value.slice(-4) : '••••';
+  }
+  function tacRecord(value) {
+    const values = Array.isArray(value) ? value : [value];
+    const records = values.filter(v => typeof v === 'string' && v.indexOf('|') > 0).map(v => {
+      const i = v.indexOf('|'); return { brand: v.slice(0,i), specs: v.slice(i+1) };
+    }).filter(v => v.specs);
+    if (!records.length) return null;
+    return records.length === 1 ? records[0] : { ambiguous: records };
+  }
+  function externalUrl(url) {
+    try { const u = new URL(url); return u.protocol === 'https:' && !u.username && !u.password ? u : null; } catch { return null; }
+  }
+  function containsIdentifier(url, id) {
+    if (!id) return false;
+    try { return decodeURIComponent(String(url)).toUpperCase().includes(String(id).toUpperCase()); } catch { return true; }
+  }
   /* ====================== wpis z bazy TAC ====================== */
   const UPPER_FIX = [
     [/\bIPHONE\b/g, 'iPhone'], [/\bIPAD\b/g, 'iPad'], [/\bIPOD\b/g, 'iPod'], [/\bONEPLUS\b/g, 'OnePlus'], [/\bTCL\b/g, 'TCL'],
@@ -106,7 +126,7 @@
       if (REGION_WORDS.test(p)) { variants.push(p); continue; }
       const sp = squash(p), sb = squash(brand + ' ' + name);
       if (!pretty && p !== p.toUpperCase() && (sp.startsWith(sq) || sp.startsWith(squash(name)) || squash(brand + p).startsWith(sq)) && sp.length > sq.length) { pretty = p; disp = p; continue; }
-      if (!code && /\d/.test(p) && p.length < 30 && sp !== sq && sp !== sb) { code = p.replace(new RegExp('^' + brand.slice(0, 4) + '\\S*\\s+', 'i'), ''); continue; }
+      if (!code && /\d/.test(p) && p.length < 30 && sp !== sq && sp !== sb) { code = p.replace(new RegExp('^' + brand.slice(0, 4).replace(/[^a-zA-Z0-9]/g, '.') + '\\S*\\s+', 'i'), ''); continue; }
       if (p.length < 40 && sp !== sq && !sp.includes(sq)) variants.push(p);
     }
     if (pretty && !new RegExp('^' + bUp.replace(/[^A-Z0-9]/g, '.'), 'i').test(disp)) disp = nice(brand) + ' ' + disp;
@@ -310,7 +330,7 @@
   function extractIds(text) {
     const res = { imeis: [], serials: [], models: [] };
     const seen = new Set();
-    const addImei = (v, label) => { if (luhnOk(v) && !seen.has(v)) { seen.add(v); res.imeis.push({ value: v, label }); } };
+    const addImei = (v, label) => { if ((luhnOk(v) || /^\d{14}$|^\d{16}$/.test(v)) && !seen.has(v)) { seen.add(v); res.imeis.push({ value: v, label }); } };
     const addSer = (v, kind) => {
       v = v.replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g, '');
       if (v.length < 5 || v.length > 24 || seen.has(kind + v)) return;
@@ -329,8 +349,8 @@
       const label = (/IMEI\s*2|IMEI2|SIM\s*2/.test(line) ? 'IMEI 2' : /IMEI\s*1|IMEI1|SIM\s*1/.test(line) ? 'IMEI 1' : isImeiLine ? 'IMEI' : '');
       for (const r of runs) {
         if (r.length === 15) addImei(r, label);
-        else if (r.length === 14 && isImeiLine) addImei(r + luhnDigit(r), label);
-        else if (r.length === 16) { if (luhnOk(r.slice(0, 15))) addImei(r.slice(0, 15), label); else addImei(r.slice(0, 14) + luhnDigit(r.slice(0, 14)), label || 'IMEISV'); }
+        else if (r.length === 14 && isImeiLine) addImei(r, label);
+        else if (r.length === 16 && /IMEISV/.test(line)) addImei(r, 'IMEISV');
         else for (let i = 0; i + 15 <= r.length; i++) if (luhnOk(r.substr(i, 15))) { addImei(r.substr(i, 15), label); break; }
       }
       // numery seryjne i modele
@@ -364,8 +384,8 @@
     const t = String(text || '').trim().toUpperCase();
     const d = t.replace(/\D/g, '');
     if (/^\d{15}$/.test(t) && luhnOk(t)) return { type: 'imei', value: t };
-    if (/^\d{16}$/.test(t)) { const p = parseImei(t); if (p.ok) return { type: 'imei', value: p.imei }; }
-    if (/^\d{14}$/.test(t)) return { type: 'imei', value: t + luhnDigit(t) };
+    if (/^\d{16}$/.test(t)) return { type: 'imei', value: t };
+    if (/^\d{14}$/.test(t)) return { type: 'imei', value: t };
     const ex = extractIds(t);
     if (ex.imeis.length) return { type: 'imei', value: ex.imeis[0].value };
     const sn = t.replace(/^(S\/?N|SN|SERIAL)[:\s]*/i, '');
@@ -536,6 +556,7 @@
   }
 
   return {
+    maskId, tacRecord, externalUrl, containsIdentifier,
     luhnDigit, luhnOk, parseImei, RBI, parseSpecs, nice, samsungRegion, brandCountry,
     guessVendor, decodeSerial, decodeApple, decodeHp, decodeDell, vendorLinks, driverLinks, phoneDriverLinks, VENDORS, isLenovoMtm, weekDate,
     extractIds, classifyCode, fixDigits,

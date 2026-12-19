@@ -42,13 +42,13 @@
         <form id="form" autocomplete="off">
           <label class="lbl" for="num" id="numLbl"></label>
           <div class="inrow">
-            <input id="num" inputmode="numeric" spellcheck="false" autocapitalize="characters">
+            <input id="num" maxlength="80" inputmode="numeric" spellcheck="false" autocapitalize="characters">
             <button class="btn pri" type="submit">${T('Sprawdź')}</button>
           </div>
           <div id="pcExtra" hidden>
             <div class="two">
               <label><span class="lbl">${T('Producent')}</span><select id="vendor"></select></label>
-              <label><span class="lbl">${T('Model (opcjonalnie)')}</span><input id="model" placeholder="${T('np. ThinkPad T14 Gen 2')}" spellcheck="false"></label>
+              <label><span class="lbl">${T('Model (opcjonalnie)')}</span><input id="model" maxlength="100" placeholder="${T('np. ThinkPad T14 Gen 2')}" spellcheck="false"></label>
             </div>
           </div>
           <p class="hint" id="hint"></p>
@@ -72,6 +72,7 @@
       </div>
       <div class="histbox">
         <h2>${T('Ostatnio sprawdzane')} <span class="sp"></span><button class="lnk" id="histClr">${T('Wyczyść')}</button></h2>
+        <label class="hint"><input type="checkbox" id="histSave"> ${T('Zapisuj historię na tym urządzeniu')}</label>
         <ul class="hist" id="hist"></ul>
         <button class="more" id="histMore" hidden></button>
       </div>
@@ -81,17 +82,19 @@
       <div class="pad scroll" id="res"></div>
     </section>
   </main>
-  <p class="foot">${T('Numery IMEI i seryjne nie są nigdzie wysyłane. Do Wikipedii trafia tylko nazwa modelu, a gwarancję sprawdzasz sam na stronie producenta.')}</p>
+  <p class="foot">${T('Numer jest analizowany lokalnie. Odnośniki zewnętrzne mogą przekazać numer po Twoim potwierdzeniu; Wikipedia otrzymuje nazwę modelu.')}</p>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 
-  let tab = store.get('tab', 'phone');
+  let tab = store.get('tab', 'phone') === 'pc' ? 'pc' : 'phone';
+  let activeIdentifier = '';
   const vendorSel = $('#vendor');
   vendorSel.innerHTML = `<option value="">${T('Rozpoznaj automatycznie')}</option>` + Object.keys(C.VENDORS).filter((k) => k !== 'lenovo-mtm').map((k) => `<option value="${k}">${esc(C.VENDORS[k])}</option>`).join('') + `<option value="other">${T('Inny')}</option>`;
 
   function emptyState() {
-    $('#res').innerHTML = `<div class="empty"><img class="hero-ico" src="icon-anim.webp" onerror="this.src='icon.png'" alt=""><p>${tab === 'phone' ? T('Wpisz numer IMEI albo zrób zdjęcie naklejki – tu pojawi się model, zdjęcie, parametry i system telefonu.') : T('Wpisz numer seryjny albo zrób zdjęcie naklejki – tu pojawi się producent, data produkcji, gwarancja i parametry.')}</p></div>`;
+    $('#res').innerHTML = `<div class="empty"><img class="hero-ico" src="icon-anim.webp" alt=""><p>${tab === 'phone' ? T('Wpisz numer IMEI albo zrób zdjęcie naklejki – tu pojawi się model, zdjęcie, parametry i system telefonu.') : T('Wpisz numer seryjny albo zrób zdjęcie naklejki – tu pojawi się producent, data produkcji, gwarancja i parametry.')}</p></div>`;
   }
   function setTab(t) {
+    ++reqId; activeIdentifier = '';
     tab = t; store.set('tab', t);
     $('#tabPhone').classList.toggle('on', t === 'phone'); $('#tabPhone').setAttribute('aria-selected', t === 'phone');
     $('#tabPc').classList.toggle('on', t === 'pc'); $('#tabPc').setAttribute('aria-selected', t === 'pc');
@@ -116,21 +119,30 @@
     try { if (android && window.PakerAndroid.copyText) window.PakerAndroid.copyText(text); else await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
   }
   function openUrl(url) {
-    if (android && window.PakerAndroid.openUrl) window.PakerAndroid.openUrl(url);
-    else window.open(url, '_blank', 'noopener');
+    const u = C.externalUrl(url);
+    if (!u) return;
+    if (android && window.PakerAndroid.openUrl) window.PakerAndroid.openUrl(u.href);
+    else window.open(u.href, '_blank', 'noopener,noreferrer');
   }
 
   /* ====================== historia ====================== */
   let histOpen = false;
+  function historyItems() {
+    const h = store.get('hist', []);
+    return Array.isArray(h) ? h.filter(x => x && typeof x.v === 'string' && ['phone','pc'].includes(x.t)).slice(0,50) : [];
+  }
+  $('#histSave').checked = store.get('saveHistory', false) === true;
+  $('#histSave').onchange = () => store.set('saveHistory', $('#histSave').checked);
   function addHist(item) {
-    const h = store.get('hist', []).filter((x) => !(x.v === item.v && x.t === item.t));
+    if (!$('#histSave').checked) return;
+    const h = historyItems().filter((x) => !(x.v === item.v && x.t === item.t));
     h.unshift(Object.assign({ d: Date.now() }, item));
     store.set('hist', h.slice(0, 50)); renderHist();
   }
   function renderHist() {
-    const all = store.get('hist', []).filter((x) => x.t === tab);
+    const all = historyItems().filter((x) => x.t === tab);
     const list = histOpen ? all : all.slice(0, 3);
-    $('#hist').innerHTML = all.length ? list.map((x, i) => `<li><button data-i="${i}"><b>${esc(x.v)}</b><span>${esc(x.n || '')}</span></button></li>`).join('') : `<li class="none">${T('Brak sprawdzonych numerów.')}</li>`;
+    $('#hist').innerHTML = all.length ? list.map((x, i) => `<li><button data-i="${i}"><b>${esc(C.maskId(x.v))}</b><span>${esc(x.n || '')}</span></button></li>`).join('') : `<li class="none">${T('Brak sprawdzonych numerów.')}</li>`;
     $('#hist').querySelectorAll('button').forEach((b) => { b.onclick = () => { const x = list[+b.dataset.i]; $('#num').value = x.v; if (x.vendor) vendorSel.value = x.vendor; if (x.model) $('#model').value = x.model; check(); }; });
     const more = $('#histMore');
     more.hidden = all.length <= 3;
@@ -138,43 +150,62 @@
     $('#histClr').hidden = !all.length;
   }
   $('#histMore').onclick = () => { histOpen = !histOpen; renderHist(); };
-  $('#histClr').onclick = () => { store.set('hist', store.get('hist', []).filter((x) => x.t !== tab)); renderHist(); };
+  $('#histClr').onclick = () => { store.set('hist', historyItems().filter((x) => x.t !== tab)); renderHist(); };
 
   /* ====================== sieć ====================== */
   async function getJSON(url, ms) {
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const tm = ctl ? setTimeout(() => ctl.abort(), ms || 12000) : 0;
     try {
-      const r = await fetch(url, ctl ? { signal: ctl.signal } : {});
+      const r = await fetch(url, { ...(ctl ? { signal: ctl.signal } : {}), referrerPolicy: 'no-referrer', credentials: 'omit' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return await r.json();
     } finally { clearTimeout(tm); }
   }
-  const tacCache = {};
-  async function tacLookup(tac) {
-    const learned = store.get('learned', {});
-    if (learned[tac]) return { brand: learned[tac].brand || '', specs: learned[tac].name, learned: true };
-    const key = tac.slice(0, 4);
-    if (!(key in tacCache)) {
-      try { tacCache[key] = await getJSON('tac/' + key + '.json', 15000); } catch (e) { tacCache[key] = e.message && /HTTP 404/.test(e.message) ? {} : null; }
-    }
-    const shard = tacCache[key];
-    if (shard === null) { delete tacCache[key]; return { offline: true }; }
-    let v = shard[tac];
-    if (!v) { // stare 7-cyfrowe przydziały zapisane bez zera z przodu
-      const t2 = tac.replace(/^0+/, '');
-      v = shard[t2];
-    }
-    if (!v) return null;
-    const i = v.indexOf('|');
-    return { brand: v.slice(0, i), specs: v.slice(i + 1) };
-  }
+  const tacCache = new Map();
   let tacMeta = null;
-  getJSON('tac/meta.json', 8000).then((m) => { tacMeta = m; }).catch(() => {});
+  let metaPending = null;
+  function loadMeta() {
+    if (tacMeta) return Promise.resolve(tacMeta);
+    if (!metaPending) metaPending = getJSON('tac/meta.json', 8000).then(m => {
+      if (!m || m.format !== 2 || !Array.isArray(m.prefixes) || !Number.isInteger(m.count) || !/^[0-9a-f]{64}$/.test(m.sha256 || '')) return null;
+      tacMeta = m; return m;
+    }).catch(() => null).finally(() => { metaPending = null; });
+    return metaPending;
+  }
+  function learnedRecord(tac) {
+    const learned = store.get('learned', {});
+    const item = learned && typeof learned === 'object' && learned[tac];
+    return item && typeof item.name === 'string' ? { brand: item.brand || '', specs: item.name, learned: true } : null;
+  }
+  async function tacLookup(tac) {
+    if (!/^\d{8}$/.test(tac)) return { offline: true };
+    const meta = await loadMeta();
+    if (!meta) return learnedRecord(tac) || { offline: true };
+    const key = tac.slice(0, 4);
+    if (!meta.prefixes.includes(key)) return learnedRecord(tac);
+    if (!tacCache.has(key)) {
+      try {
+        const shard = await getJSON('tac/' + key + '.json', 15000);
+        if (!shard || shard.sha256 !== meta.sha256 || !shard.records || typeof shard.records !== 'object' || Array.isArray(shard.records)) throw new Error('Invalid TAC shard');
+        if (tacCache.size >= 24) tacCache.delete(tacCache.keys().next().value);
+        tacCache.set(key, shard.records);
+      } catch { return { offline: true }; }
+    }
+    const shard = tacCache.get(key);
+    return C.tacRecord(shard[tac]) || learnedRecord(tac);
+  }
+  function databaseNote() {
+    if (!tacMeta) return '';
+    return '<p class="src">' + esc(T('Źródło')) + ': <a href="https://github.com/MoazEb/tac-database" target="_blank" rel="noopener noreferrer">MoazEb/tac-database</a> (MIT) · ' +
+      esc(tacMeta.sourceDate || tacMeta.built || '') + ' · ' + esc((tacMeta.sourceCommit || '').slice(0, 10)) + ' · ' + esc(T('Baza społecznościowa – nie jest oficjalnym rejestrem GSMA.')) + '</p>';
+  }
+  loadMeta();
 
   /* Wikipedia: artykuł o modelu, zdjęcie, parametry z infoboksu, opis w języku użytkownika */
   const wikiCache = {};
   async function wikiLookup(query, pc) {
+    if (C.containsIdentifier(query, activeIdentifier) || /\d{14,}/.test(query.replace(/[\s-]/g, ''))) return null;
     const ck = query + '|' + LANG;
     if (wikiCache[ck]) return wikiCache[ck];
     const enc = encodeURIComponent;
@@ -242,6 +273,7 @@
   function wireLinks(root) {
     root.querySelectorAll('button.ext').forEach((b) => {
       b.onclick = async () => {
+        if (C.containsIdentifier(b.dataset.url, activeIdentifier) && !window.confirm(T('Ta strona otrzyma pełny numer urządzenia. Kontynuować?'))) return;
         if (b.dataset.copy && await copy(b.dataset.copy)) toast(T('Numer skopiowany – wklej go na stronie producenta (Ctrl+V).'));
         openUrl(b.dataset.url);
       };
@@ -256,6 +288,7 @@
     const box = $('#wiki'); if (!box) return;
     box.innerHTML = `<div class="loading">${T('Pobieram opis i zdjęcie z Wikipedii…')}</div>`;
     let w = null;
+    if (C.containsIdentifier(query, activeIdentifier) || /\d{14,}/.test(query.replace(/[\s-]/g, ''))) { box.textContent = T('Nie znalazłem opisu tego modelu w Wikipedii.'); return; }
     try { w = await wikiLookup(query, pc); } catch (e) { w = undefined; }
     if (my !== reqId) return;
     const photo = $('#photo');
@@ -263,7 +296,7 @@
     if (!img) img = await commonsImage(query);
     if (my !== reqId) return;
     if (photo) {
-      if (img) { photo.innerHTML = `<a href="${esc(img.imgFull || img.img)}" target="_blank" rel="noopener"><img src="${esc(img.img)}" alt="${esc(query)}" referrerpolicy="no-referrer"></a>`; photo.classList.add('has'); }
+      if (img && C.externalUrl(img.img) && C.externalUrl(img.imgFull || img.img)) { photo.innerHTML = `<a href="${esc(img.imgFull || img.img)}" target="_blank" rel="noopener noreferrer"><img src="${esc(img.img)}" alt="${esc(query)}" referrerpolicy="no-referrer"></a>`; photo.classList.add('has'); }
       else photo.innerHTML = '<span class="noimg">' + (pc ? '💻' : '📱') + '</span>';
     }
     if (w === undefined) { box.innerHTML = `<p class="mut">${T('Brak połączenia z internetem – opis i zdjęcie pojawią się, gdy będzie sieć.')}</p>`; return; }
@@ -273,7 +306,7 @@
     const specs = (w.info && w.info.specs) || [];
     if (specs.length) h += kv(specs.map(([k, v]) => [T(SPEC_LABEL[k] || k), v]));
     if (!pc) h += `<p class="note">ℹ️ ${T('Aktualnej wersji oprogramowania nie da się odczytać z samego IMEI. Na telefonie: Ustawienia → Informacje o telefonie → Informacje o oprogramowaniu. Wyżej: system, z którym model był sprzedawany, i najnowszy, jaki dostał.')}</p>`;
-    h += `<p class="src">${T('Źródło')}: <a href="${esc(w.url)}" target="_blank" rel="noopener">Wikipedia – ${esc(w.title)}</a> (CC BY-SA)` + (img ? ` · ${T('Zdjęcie')}: Wikimedia Commons` : '') + '</p>';
+    h += `<p class="src">${T('Źródło')}: <a href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">Wikipedia – ${esc(w.title)}</a> (CC BY-SA)` + (img ? ` · ${T('Zdjęcie')}: Wikimedia Commons` : '') + '</p>';
     box.innerHTML = h + (extra || '');
     wireLinks(box);
   }
@@ -283,6 +316,7 @@
   async function checkPhone(raw) {
     const my = ++reqId;
     const p = C.parseImei(raw);
+    activeIdentifier = p.imei;
     const res = $('#res');
     if (p.error === 'length') {
       res.innerHTML = `<div class="alert bad">${T('IMEI ma 15 cyfr (bez cyfry kontrolnej – 14, z wersją oprogramowania IMEISV – 16). Wpisano: {n}.', { n: p.input.length })}</div>`;
@@ -291,7 +325,8 @@
     let status;
     if (p.test) status = `<div class="alert warn">${T('To numer testowy lub zmyślony, nie prawdziwego telefonu.')}</div>`;
     else if (!p.ok) status = `<div class="alert bad">${T('Cyfra kontrolna się nie zgadza – numer jest źle przepisany albo fałszywy. Przy tych 14 cyfrach ostatnia powinna być: {d}.', { d: p.expected })}</div>`;
-    else status = `<div class="alert ok">✓ ${T('IMEI poprawny – suma kontrolna się zgadza.')}${p.added ? ' ' + T('Dopisano cyfrę kontrolną.') : ''}</div>`;
+    else if (p.added) status = `<div class="alert warn">${T('Obliczono cyfrę kontrolną – nie zweryfikowano oryginalnego IMEI.')}</div>`;
+    else status = `<div class="alert ok">✓ ${T('IMEI poprawny – suma kontrolna się zgadza.')}</div>`;
 
     const rbiTxt = p.rbi ? p.rbi[0] + (p.rbi[1] ? ' (' + regionName(p.rbi[1]) + ')' : '') : T('nieznany');
     const build = kv([
@@ -312,15 +347,21 @@
       $('#mName').textContent = T('Nieznany model');
       $('#mdl').innerHTML = `<div class="alert warn">${T('Brak połączenia z internetem – baza modeli niedostępna.')}</div>`;
       $('#photo').innerHTML = '<span class="noimg">📱</span>';
+    } else if (t && t.ambiguous) {
+      $('#mName').textContent = T('Nieznany model');
+      $('#photo').innerHTML = '<span class="noimg">📱</span>';
+      const options = t.ambiguous.map(item => C.parseSpecs(item.brand, item.specs));
+      $('#mdl').innerHTML = sect(T('Model'), '<div class="alert warn">' + esc(T('Baza zawiera kilka rekordów dla tego TAC. Nie można jednoznacznie ustalić modelu.')) + '</div>' +
+        '<ul>' + options.map(x => '<li>' + esc([x.name, x.code, x.year].filter(Boolean).join(' · ')) + '</li>').join('') + '</ul>');
     } else if (!t) {
       $('#mName').textContent = T('Nieznany model');
       $('#photo').innerHTML = '<span class="noimg">📱</span>';
-      $('#mdl').innerHTML = sect(T('Model'), `<p>${T('Tego TAC nie ma w bazie ({n} modeli). Wpisz nazwę telefonu – program pobierze jego dane i zapamięta ją dla tego TAC na tym urządzeniu.', { n: tacMeta ? tacMeta.count.toLocaleString(LANG) : '270 000+' })}</p>
+      $('#mdl').innerHTML = sect(T('Model'), `<p>${T('Tego TAC nie ma w bazie ({n} modeli). Wpisz nazwę telefonu – program pobierze jego dane i zapamięta ją dla tego TAC na tym urządzeniu.', { n: tacMeta ? tacMeta.count.toLocaleString(LANG) : '—' })}</p>
         <form class="inrow" id="learnF"><input id="learnName" placeholder="${T('np. Samsung Galaxy S24')}"><button class="btn pri">${T('Szukaj')}</button></form>`);
       $('#learnF').onsubmit = (e) => {
         e.preventDefault();
-        const v = $('#learnName').value.trim(); if (!v) return;
-        const L = store.get('learned', {}); L[p.tac] = { name: v, brand: v.split(' ')[0] }; store.set('learned', L);
+        const v = $('#learnName').value.trim(); if (!v || v.length > 100 || C.containsIdentifier(v, p.imei) || /\d{14,}/.test(v.replace(/[\s-]/g,''))) return;
+        const saved = store.get('learned', {}); const L = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}; L[p.tac] = { name: v, brand: v.split(' ')[0] }; store.set('learned', L);
         checkPhone(p.imei);
       };
     } else {
@@ -344,16 +385,17 @@
       $('#mdl').innerHTML = sect(T('Model'), kv(rows) + (t.learned ? `<button class="lnk" id="forget">${T('Zapomnij tę nazwę')}</button>` : ''));
       if (t.learned) $('#forget').onclick = () => { const L = store.get('learned', {}); delete L[p.tac]; store.set('learned', L); checkPhone(p.imei); };
     }
+    $('#mdl').insertAdjacentHTML('beforeend', databaseNote() + '<p class="note">' + esc(T('Zgodność sumy kontrolnej i TAC nie potwierdza autentyczności ani legalności urządzenia.')) + '</p>');
     // linki
-    const q = name || '';
-    const links = [linkBtn(T('Blokada i kradzież (imei.info)'), 'https://www.imei.info/?imei=' + p.imei, p.imei)];
+    const q = name && !C.containsIdentifier(name, p.imei) && !/\d{14,}/.test(name.replace(/[\s-]/g,'')) ? name : '';
+    const links = p.ok && !p.test && !p.added ? [linkBtn(T('Blokada i kradzież (imei.info)'), 'https://www.imei.info/?imei=' + p.imei, '')] : [];
     if (q) links.push(linkBtn(T('Pełna specyfikacja (GSMArena)'), 'https://www.gsmarena.com/results.php3?sQuickSearch=yes&sName=' + encodeURIComponent(q.replace(/^Apple\s+/i, ''))));
     if (/apple/i.test(brand)) links.push(linkBtn(T('Gwarancja Apple'), 'https://checkcoverage.apple.com/', ''));
     $('#links').innerHTML = sect(T('Sprawdź też'), `<div class="row">${links.join('')}</div><p class="note">${T('Czy telefon jest zgłoszony jako skradziony lub zablokowany przez operatora, sprawdzają płatne bazy – program tego nie wie.')}</p>`);
     const dl = C.phoneDriverLinks(brand || (t && t.brand) || '').map((l) => linkBtn(T(l.label), l.url, '')).join('');
     $('#links').innerHTML += sect(T('Sterowniki i oprogramowanie'), `<div class="row">${dl}</div><p class="note">${T('Przyciski otwierają oficjalne strony producentów, skąd pobierasz najnowsze sterowniki. Program niczego nie pobiera ani nie instaluje sam, więc nie dostaniesz przestarzałej ani podejrzanej wersji.')}</p>`);
     wireLinks($('#links'));
-    if (p.ok || t) addHist({ t: 'phone', v: p.imei, n: name });
+    if (p.ok && !p.test && !p.added) addHist({ t: 'phone', v: p.imei, n: name });
     if (name) {
       $('#wikiSec').innerHTML = sect(T('Opis i parametry'), '<div id="wiki"></div>');
       fillWiki(name, my, false);
@@ -365,8 +407,9 @@
   function checkPc(raw) {
     const my = ++reqId;
     const sn = String(raw || '').toUpperCase().replace(/[\s]/g, '').replace(/^(S\/?N|SN)[:#]?/, '');
+    activeIdentifier = sn;
     const res = $('#res');
-    if (sn.length < 4) { res.innerHTML = `<div class="alert bad">${T('Numer seryjny jest za krótki.')}</div>`; return; }
+    if (sn.length < 4 || sn.length > 40 || !/^[A-Z0-9-]+$/.test(sn)) { res.innerHTML = `<div class="alert bad">${T('Numer seryjny jest za krótki.')}</div>`; return; }
     const guesses = C.guessVendor(sn);
     let vendor = vendorSel.value || (guesses[0] && guesses[0].vendor) || '';
     const model = $('#model').value.trim();
@@ -395,7 +438,7 @@
     const dls = vendor ? C.driverLinks(vendor, sn, isMtm ? dec.mtm : '').map((l) => linkBtn(T(l.label), l.url, l.copy ? sn : '')).join('') : '';
     const drv = vendor ? sect(T('Sterowniki i oprogramowanie'), `<div class="row">${dls}</div><p class="note">${T('Przyciski otwierają oficjalne strony producentów, skąd pobierasz najnowsze sterowniki. Program niczego nie pobiera ani nie instaluje sam, więc nie dostaniesz przestarzałej ani podejrzanej wersji.')}</p>`) : '';
     const warr = sect(T('Gwarancja i pełna konfiguracja'), (lk ? `<div class="row">${lk}</div>` : `<p class="mut">${T('Wybierz producenta z listy, aby zobaczyć odnośniki.')}</p>`)
-      + `<p class="note">${T('Producenci nie udostępniają danych o gwarancji innym programom. Przycisk kopiuje numer i otwiera oficjalną stronę – wklej go tam (Ctrl+V).')}</p>`);
+      + `<p class="note">${T('Gwarancję sprawdzasz na stronie producenta. Niektóre odnośniki przekazują numer po potwierdzeniu.')}</p>`);
     const q = model;
     res.innerHTML = `<div class="hero"><div class="photo" id="photo"><span class="noimg">💻</span></div><div class="htxt"><h3>${esc(model || vName || T('Komputer'))}</h3><div class="chips">${vName && model ? `<span class="chip">${esc(vName)}</span>` : ''}<span class="chip">${esc(sn)}</span></div>${guessTxt}</div></div>`
       + sect(T('Co mówi numer'), kv(rows)) + warr + drv
@@ -624,9 +667,9 @@
     }
   }
   function loadFile(file) {
-    if (!file || !/^image\//.test(file.type)) return;
+    if (!file || !/^image\//.test(file.type) || file.size > 25 * 1024 * 1024) { toast(T('To nie jest obraz.')); return; }
     const url = URL.createObjectURL(file), img = new Image();
-    img.onload = () => { processImage(img).finally(() => URL.revokeObjectURL(url)); };
+    img.onload = () => { if (img.naturalWidth * img.naturalHeight > 40_000_000) { URL.revokeObjectURL(url); toast(T('To nie jest obraz.')); return; } processImage(img).finally(() => URL.revokeObjectURL(url)); };
     img.onerror = () => { URL.revokeObjectURL(url); toast(T('To nie jest obraz.')); };
     img.src = url;
   }
@@ -701,6 +744,8 @@
   /* start */
   setTab(tab);
   const qs = new URLSearchParams(location.search);
+  if (qs.has('imei') || qs.has('sn')) { try { history.replaceState(null, '', location.pathname + location.hash); } catch {} }
   if (qs.get('imei')) { setTab('phone'); $('#num').value = qs.get('imei'); check(); }
   else if (qs.get('sn')) { setTab('pc'); $('#num').value = qs.get('sn'); check(); }
+  if ('serviceWorker' in navigator && window.isSecureContext && !window.PakerAndroid && !window.paker && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

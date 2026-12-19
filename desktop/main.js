@@ -13,7 +13,8 @@ function appTitle() {
   try { const I = require(path.join(APP, 'i18n.js')); return I.APP_NAMES[I.pick('', [app.getLocale()])]; }
   catch { return 'IMEI and Serial Number Check by Paker'; }
 }
-const OK_URL = /^https?:/i;
+function local(url) { try { const u = new URL(url); return u.protocol === 'paker:' && u.hostname === 'app' && !u.port && !u.username && !u.password; } catch { return false; } }
+function openExternal(url) { try { const u = new URL(url); if (u.protocol === 'https:' && !u.username && !u.password) shell.openExternal(u.href).catch(() => {}); } catch {} }
 
 function createWindow() {
   win = new BrowserWindow({
@@ -22,8 +23,8 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.loadURL('paker://app/index.html');
-  win.webContents.setWindowOpenHandler(({ url }) => { if (OK_URL.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('paker://app/')) { e.preventDefault(); if (OK_URL.test(url)) shell.openExternal(url); } });
+  win.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!local(url)) { e.preventDefault(); openExternal(url); } });
 }
 
 Menu.setApplicationMenu(null);
@@ -32,15 +33,26 @@ else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {
     protocol.handle('paker', (req) => {
-      const u = new URL(req.url);
-      const rel = path.normalize(decodeURIComponent(u.pathname)).replace(/^([/\\])+/, '');
-      const file = path.join(APP, rel);
-      if (!file.startsWith(APP)) return new Response('', { status: 403 });
-      return net.fetch(pathToFileURL(file).toString());
+      try {
+        if (!local(req.url) || !['GET', 'HEAD'].includes(req.method)) return new Response('', { status: 403 });
+        const rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, '');
+        if (/[\\:\0]/.test(rel) || rel.split('/').some(x => x === '..' || x === '.')) return new Response('', { status: 403 });
+        const file = path.resolve(APP, rel || 'index.html');
+        const relative = path.relative(APP, file);
+        if (!relative || relative.startsWith('..' + path.sep) || relative === '..' || path.isAbsolute(relative)) return new Response('', { status: 403 });
+        return net.fetch(pathToFileURL(file).toString());
+      } catch { return new Response('', { status: 400 }); }
     });
-    const ALLOW = ['media', 'clipboard-read', 'clipboard-sanitized-write'];
-    session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(ALLOW.includes(permission)));
-    session.defaultSession.setPermissionCheckHandler((wc, permission) => ALLOW.includes(permission));
+    const allowed = (wc, permission, origin, details) => {
+      if (!wc || !local(wc.getURL()) || !local(origin) || details?.isMainFrame === false) return false;
+      if (permission === 'media') {
+        return details?.mediaTypes ? details.mediaTypes.length === 1 && details.mediaTypes[0] === 'video' : details?.mediaType === 'video';
+      }
+      return ['clipboard-read','clipboard-sanitized-write'].includes(permission);
+    };
+    session.defaultSession.setPermissionRequestHandler((wc,p,cb,d) => cb(allowed(wc,p,d?.requestingUrl || d?.securityOrigin || wc?.getURL(),d)));
+    session.defaultSession.setPermissionCheckHandler((wc,p,origin,d) => allowed(wc,p,origin,d));
+
     createWindow();
   });
   app.on('window-all-closed', () => app.quit());
