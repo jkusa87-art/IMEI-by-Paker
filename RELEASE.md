@@ -1,5 +1,6 @@
-## IMEI by Paker 1.2.2
-- TAC: zachowane konflikty i kilka kandydatów zamiast dowolnego modelu; jawne źródło, data i rewizja bazy. Brak wyniku nie oznacza nieprawidłowego urządzenia. Wyliczona cyfra kontrolna nie jest dowodem poprawności oryginalnego IMEI.
-- Historia opcjonalna i maskowana, potwierdzanie przekazania identyfikatora zewnętrznym stronom, poprawiona dokumentacja prywatności.
-- Dodatkowe zabezpieczenia WebView, Electron, kamery, pamięci podręcznej i instalatora.
-- Windows, Linux i Android publikowane wspólnie z sumami SHA-256, podpis APK weryfikowany względem ostatniej wersji.
+## IMEI by Paker 1.2.3
+- Wspólny profil Paker SDK: przenośne ustawienia języka i motywu, 14 języków plus system. Podgląd przed importem, jawne zastosowanie. Profil nie zawiera IMEI, numerów seryjnych, wyników, historii ani zgód.
+- Zastosowanie profilu odświeża widok; najpierw zakończ bieżące wyszukiwanie lub OCR.
+- Dodatkowa diagnostyka podpisu i numeru wersji APK; nie zmienia klucza ani nie obchodzi weryfikacji aktualizacji.
+- Windows, Linux i Android publikowane wspólnie po zaliczeniu kontroli wersji, testów, budowy i podpisu poprzedniego APK. Sumy SHA-256 w wydaniu.
+- Testy SDK i przeglądarkowy test interfejsu przeprowadzone w CI; nie wykonano odbioru na fizycznym telefonie.
