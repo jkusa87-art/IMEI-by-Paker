@@ -53,6 +53,8 @@ jobs:
           pip install pillow
           TAC_REFRESH=1 ./sync.sh
           node tests/test.js
+          node --test tests/settings-sdk.test.cjs tests/settings-imei.test.cjs
+          node --test tools/update-policy.test.cjs tools/apk-metadata.test.cjs
       - name: Build Windows app
         working-directory: desktop
         run: |
@@ -94,6 +96,8 @@ jobs:
           pip install pillow
           TAC_REFRESH=1 ./sync.sh
           node tests/test.js
+          node --test tests/settings-sdk.test.cjs tests/settings-imei.test.cjs
+          node --test tools/update-policy.test.cjs tools/apk-metadata.test.cjs
       - name: Build AppImage
         working-directory: desktop
         run: |
@@ -127,6 +131,8 @@ jobs:
           pip install pillow
           TAC_REFRESH=1 ./sync.sh
           node tests/test.js
+          node --test tests/settings-sdk.test.cjs tests/settings-imei.test.cjs
+          node --test tools/update-policy.test.cjs tools/apk-metadata.test.cjs
       - name: Klucz do podpisu APK
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
@@ -178,15 +184,17 @@ jobs:
           [[ "$badging" == *"versionName='$APP_VERSION'"* ]]
           if [[ -n "${PAKER_KS_FILE:-}" ]]; then
             previous=$(gh release view --json tagName --jq .tagName)
-            [[ "$previous" != "v$APP_VERSION" ]]
+            [[ "$previous" != "v$APP_VERSION" ]] || { echo "::error::Numer wydania jest identyczny z poprzednim; wymagane nowe versionCode przed publikacją."; exit 1; }
             mkdir previous
             gh release download "$previous" --pattern IMEI-Android.apk --dir previous
+            # Additional Paker SDK diagnostic; retain all checks below.
+            node tools/apk-metadata.cjs "$tools" "$aapt" "$PWD/previous/IMEI-Android.apk" "$PWD/IMEI-Android.apk"
             cert() { "$tools" verify --print-certs "$1" | grep 'certificate SHA-256 digest:' | sort; }
             old_cert=$(cert previous/IMEI-Android.apk)
             new_cert=$(cert IMEI-Android.apk)
             [[ -n "$old_cert" && "$old_cert" == "$new_cert" ]] || { echo "::error::Podpis APK różni się od poprzedniego, aktualizacja byłaby niemożliwa."; exit 1; }
             old_code=$("$aapt" dump badging previous/IMEI-Android.apk | sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p")
-            [[ "$old_code" =~ ^[0-9]+$ && "$APP_VERSION_CODE" -gt "$old_code" ]]
+            [[ "$old_code" =~ ^[0-9]+$ && "$APP_VERSION_CODE" -gt "$old_code" ]] || { echo "::error::Niepoprawny lub nierosnący versionCode APK."; exit 1; }
             echo "Podpis i rosnący versionCode są zgodne."
           elif [[ "$REQUIRE_SIGNING" == true ]]; then
             echo "::error::APK nie ma potwierdzonego podpisu produkcyjnego."
