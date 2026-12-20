@@ -4,7 +4,7 @@ ManifestDPIAware true
 !define APPNAME "IMEI by Paker"
 !define EXE "IMEI by Paker.exe"
 !ifndef VERSION
-  !define VERSION "1.2.2"
+  !define VERSION "1.2.3"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "dist\win-unpacked"
