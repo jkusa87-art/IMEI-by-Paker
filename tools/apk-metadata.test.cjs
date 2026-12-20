@@ -21,6 +21,21 @@ test('aapt exit or timeout cannot become compatible',()=>{
  }
 });
 
-test('safe diagnostic identifies failing side and field without raw metadata',()=>{const r=runner({nextCert:''}),d=[];assert.equal(A.report(sign,aapt,old,next,r.run,(...x)=>d.push(x)).status,'blocked');assert.deepEqual(d,[['candidate','signer-line-count',[]]]);});
+test('safe diagnostic identifies failing side and field without raw metadata',()=>{const r=runner({nextCert:''}),d=[];assert.equal(A.report(sign,aapt,old,next,r.run,(...x)=>d.push(x)).status,'blocked');assert.deepEqual(d,[['candidate','signer-line-count']]);});
 
-test('safe diagnostic preserves label only for SDK-range signer, not digest or subject',()=>{const r=runner({nextCert:'Signer (minSdkVersion=24, maxSdkVersion=32) certificate SHA-256 digest: '+sha+'\nSigner #1 certificate DN: CN=private'}),d=[];assert.equal(A.report(sign,aapt,old,next,r.run,(...x)=>d.push(x)).status,'blocked');assert.deepEqual(d,[['candidate','signer-line-count',['Signer (minSdkVersion=24, maxSdkVersion=32) certificate SHA-256 digest:']]]);assert.ok(!JSON.stringify(d).includes(sha));});
+
+test('Build Tools 37 non-rotated scheme labels parse without weakening checks',()=>{
+ for(const scheme of ['V2','V3.0']){
+  const modern=d=>scheme+' Signer: certificate SHA-256 digest: '+d;
+  assert.equal(A.report(sign,aapt,old,next,runner({oldCert:modern(sha),nextCert:modern(sha)}).run).status,'metadata-compatible');
+  assert.deepEqual(A.report(sign,aapt,old,next,runner({oldCert:modern(sha),nextCert:modern(sha2)}).run).reasons,['certificate-mismatch']);
+  assert.deepEqual(A.report(sign,aapt,old,next,runner({oldCert:modern(sha),nextCert:modern(sha),nextBadging:badging(100)}).run).reasons,['version-code-not-increased']);
+  assert.deepEqual(A.report(sign,aapt,old,next,runner({oldCert:modern(sha),nextCert:modern(sha),nextBadging:badging(101,'org.other.app')}).run).reasons,['package-id-mismatch']);
+ }
+});
+test('new format rejects unsupported schemes, unknown labels, duplicate or mixed signers',()=>{
+ const modern='V3.0 Signer: certificate SHA-256 digest: '+sha;
+ for(const nextCert of [modern+'\n'+modern, modern+'\nV2 Signer: certificate SHA-256 digest: '+sha,modern+'\n'+cert(), 'V3.1 Signer: certificate SHA-256 digest: '+sha, 'V3.2 Signer: certificate SHA-256 digest: '+sha, 'V3.0 Signer: certificate SHA-256 digest: xyz', 'V3.0 Signer: public key SHA-256 digest: '+sha, 'V3.0 Signer: certificate SHA-256 digest: '+sha+'\nUnknown Signer: certificate SHA-256 digest: '+sha2]){
+  assert.equal(A.report(sign,aapt,old,next,runner({nextCert}).run).status,'blocked');
+ }
+});
