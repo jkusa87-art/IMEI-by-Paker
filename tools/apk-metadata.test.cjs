@@ -20,3 +20,5 @@ test('aapt exit or timeout cannot become compatible',()=>{
   assert.deepEqual(r.reasons,['apk-tool-verification-failed']);
  }
 });
+
+test('safe diagnostic identifies failing side and field without raw metadata',()=>{const r=runner({nextCert:''}),d=[];assert.equal(A.report(sign,aapt,old,next,r.run,(...x)=>d.push(x)).status,'blocked');assert.deepEqual(d,[['candidate','signer-line-count']]);});
