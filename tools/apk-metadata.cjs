@@ -15,7 +15,15 @@ function parseMetadata(badging,certs){
  const id=ids[0][1],version=Number(versions[0][1]);
  if(!/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(id)||id.length>255||!Number.isSafeInteger(version)||version<1||version>2100000000)bad('package-field-value');
  const signerLines=certs.split(/\r?\n/).filter(x=>/^Signer #\d+ certificate SHA-256 digest:/.test(x));
- if(signerLines.length<1||signerLines.length>8)bad('signer-line-count');
+ if(signerLines.length<1||signerLines.length>8){
+  // Report only the tool's certificate-label shape, never actual fingerprints or DNs.
+  const e=Error('APK_METADATA_INVALID');e.stage='signer-line-count';
+  e.shape=certs.split(/\r?\n/).filter(x=>/certificate SHA-256 digest:/i.test(x)).slice(0,12).map(x=>{
+   const prefix=x.slice(0,x.indexOf('certificate SHA-256 digest:')+ 'certificate SHA-256 digest:'.length);
+   return /^\s*(?:Signer|Source Stamp Signer)[ #0-9(),=a-zA-Z-]*certificate SHA-256 digest:$/.test(prefix)?prefix.trim():'unrecognized-label';
+  });
+  throw e;
+ }
  const seen=new Set(),digests=[];
  for(const raw of signerLines){
   const m=/^Signer #([1-9][0-9]*) certificate SHA-256 digest: ([a-fA-F0-9]{64})\s*$/.exec(raw);
@@ -42,11 +50,11 @@ function report(apksigner,aapt,previous,candidate,run=spawnSync,diagnostic=()=>{
  try{
   const prev=inspect(apksigner,aapt,previous,run);source='candidate';const next=inspect(apksigner,aapt,candidate,run);
   return Policy.evaluateAndroidUpgrade(prev,next);
- }catch(e){diagnostic(source,e.stage||'tool');return Object.freeze({status:'blocked',reasons:Object.freeze([e.message==='APK_TOOL_FAILED'?'apk-tool-verification-failed':'invalid-tool-metadata'])});}
+ }catch(e){diagnostic(source,e.stage||'tool',...(e.shape?[e.shape]:[]));return Object.freeze({status:'blocked',reasons:Object.freeze([e.message==='APK_TOOL_FAILED'?'apk-tool-verification-failed':'invalid-tool-metadata'])});}
 }
 if(require.main===module){
  const args=process.argv.slice(2);
- const result=args.length===4?report(...args,spawnSync,(source,stage)=>console.error('APK metadata check:',source,stage)):{status:'blocked',reasons:['invalid-tool-arguments']};
+ const result=args.length===4?report(...args,spawnSync,(source,stage,shape)=>console.error('APK metadata check:',source,stage,JSON.stringify(shape??[]))):{status:'blocked',reasons:['invalid-tool-arguments']};
  console.log(JSON.stringify(result));
  process.exitCode=result.status==='metadata-compatible'?0:1;
 }
