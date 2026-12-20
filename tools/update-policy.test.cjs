@@ -1,0 +1,15 @@
+const test=require('node:test');const assert=require('node:assert/strict');const U=require('./update-policy.cjs');
+const a='a'.repeat(64),b='b'.repeat(64);
+const prior={packageId:'io.github.jkusa87art.qr',versionCode:100,certificateSha256:[a],signatureVerified:true};
+const newApk=(changes={})=>({...prior,versionCode:101,...changes});
+const reason=(p,c)=>U.evaluateAndroidUpgrade(p,c).reasons;
+test('matching verified package and signers with increased code are metadata-compatible',()=>{assert.deepEqual(U.evaluateAndroidUpgrade(prior,newApk()),{status:'metadata-compatible',reasons:[]});});
+test('existing upgrade must have prior verified metadata, no first-install bypass',()=>{assert.deepEqual(reason(null,newApk()),['previous-metadata-required']);assert.deepEqual(reason({...prior,signatureVerified:false},newApk()),['previous-signature-unverified']);});
+test('unverified candidate blocked even when every other field matches',()=>assert.deepEqual(reason(prior,newApk({signatureVerified:false})),['candidate-signature-unverified']));
+test('wrong package ID blocked',()=>assert.deepEqual(reason(prior,newApk({packageId:'io.other.product'})),['package-id-mismatch']));
+test('equal and older version codes blocked independently of visible version name',()=>{for(const n of [100,99])assert.deepEqual(reason(prior,newApk({versionCode:n})),['version-code-not-increased']);});
+test('changed or incomplete signer set blocked; rotation is not inferred',()=>{assert.deepEqual(reason(prior,newApk({certificateSha256:[b]})),['certificate-mismatch']);assert.deepEqual(reason({...prior,certificateSha256:[a,b]},newApk()),['certificate-mismatch']);});
+test('signer order and digest casing do not affect same-set comparison',()=>assert.equal(U.evaluateAndroidUpgrade({...prior,certificateSha256:[a,b]},newApk({certificateSha256:[b.toUpperCase(),a]})).status,'metadata-compatible'));
+test('multiple independent failures visible with fixed reason codes',()=>assert.deepEqual(reason(prior,newApk({versionCode:99,packageId:'org.other.apk',certificateSha256:[b],signatureVerified:false})),['candidate-signature-unverified','package-id-mismatch','certificate-mismatch','version-code-not-increased']));
+test('invalid fields, duplicates and extra raw information fail closed',()=>{for(const c of [null,{},newApk({versionCode:'101'}),newApk({versionCode:0}),newApk({versionCode:2100000001}),newApk({certificateSha256:[a,a.toUpperCase()]}),newApk({certificateSha256:[]}),newApk({certificateSha256:Array(1)}),newApk({signatureVerified:'yes'}),newApk({packageId:'not a package'}),newApk({certificateSha256:['bad']}),newApk({path:'/home/private'})])assert.deepEqual(reason(prior,c),['invalid-metadata']);});
+test('report immutable and exposes only status and fixed reasons, no certificate or path',()=>{const r=U.evaluateAndroidUpgrade(prior,newApk({certificateSha256:[b]}));assert.ok(Object.isFrozen(r)&&Object.isFrozen(r.reasons));assert.equal(JSON.stringify(r),'{"status":"blocked","reasons":["certificate-mismatch"]}');});
