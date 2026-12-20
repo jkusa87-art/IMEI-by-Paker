@@ -7,7 +7,7 @@ const assert=require('node:assert/strict');
 const base=mkdtempSync(join(tmpdir(),'paker-imei-ui-'));
 try{
  const shared=join(__dirname,'..','shared');
- for(const name of ['app.js','core.js','i18n.js','style.css','paker-theme.js','paker-settings-sdk.js','settings-profile-ui.js','settings-profile.css'])copyFileSync(join(shared,name),join(base,name));
+ for(const name of ['app.js','core.js','i18n.js','style.css','paker-theme.js','paker-icon-motion.js','paker-settings-sdk.js','settings-profile-ui.js','settings-profile.css'])copyFileSync(join(shared,name),join(base,name));
  const html=readFileSync(join(shared,'index.html'),'utf8').replace(/<script src="register-sw.js"><\/script>/,'').replace(/<script src="paker-ads.js"[^>]*><\/script>/,'').replace('</body>','<pre id="result">NOT RUN</pre><script src="test.js"></script></body>');
  writeFileSync(join(base,'index.html'),html);
  writeFileSync(join(base,'test.js'),`window.addEventListener('DOMContentLoaded',()=>{
@@ -15,6 +15,12 @@ try{
   try{
    const check=(v,m)=>{if(!v)throw Error(m)};
    const get=id=>document.getElementById(id);
+   const img=document.querySelector('.hero-ico');
+   check(!!img && img.getAttribute('src')==='icon.png','static initial icon');
+   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    img.dispatchEvent(new Event('mouseenter'));check(img.getAttribute('src')==='icon-anim.webp','hover animation');
+    img.dispatchEvent(new Event('mouseleave'));check(img.getAttribute('src')==='icon.png','leave restores still');
+   }
    if(localStorage.getItem('imei-test-phase')==='applied'){
     check(document.documentElement.lang==='pl','actual app language after reload');
     check(document.documentElement.dataset.theme==='dark','actual theme after reload');

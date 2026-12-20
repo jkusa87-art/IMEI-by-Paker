@@ -29,3 +29,28 @@ test('no change to IMEI privacy controls or service-worker identifier query hand
  assert.match(app,/history.replaceState\(null, '', location.pathname \+ location.hash\)/);
  assert.match(read('shared/index.html'),/name="referrer" content="no-referrer"/);
 });
+
+test('motion SDK is local, static first and cached offline, and installer respects reduced motion',()=>{
+ const html=read('shared/index.html'),app=read('shared/app.js'),sw=read('web/sw.js');
+ assert.ok(html.indexOf('paker-icon-motion.js')<html.indexOf('app.js'));
+ assert.match(app,/src="icon\.png" data-anim="icon-anim\.webp"/);
+ assert.match(app,/PakerIconMotion\.attach/);
+ assert.match(app,/PakerIconMotion\.stopAll/);
+ assert.match(sw,/'paker-icon-motion\.js'/);
+ assert.match(sw,/paker-imei-v5/);
+ assert.match(read('shared/style.css'),/prefers-reduced-motion: reduce/);
+ assert.match(read('desktop/installer/imei.nsi'),/SystemParametersInfoW\(i 0x1042/);
+});
+test('motion SDK: one bounded playback; reduced motion, failure and background restore the static icon',()=>{
+ const create=require('../shared/paker-icon-motion.js');
+ let timer,change,visibility;const events={},media={matches:false,addEventListener(_,fn){change=fn;}};
+ const img={src:'icon.png',getAttribute(k){return k==='src'?'icon.png':'icon-anim.webp';},closest(){return null;},addEventListener(k,fn){events[k]=fn;},contains(){return false;}};
+ const doc={hidden:false,addEventListener(_,fn){visibility=fn;}};
+ const motion=create({document:doc,matchMedia(){return media;},setTimeout(fn,ms){assert.equal(ms,1600);timer=fn;return 1;},clearTimeout(){timer=null;}});
+ const root={querySelectorAll(){return [img];}};motion.attach(root);motion.attach(root);
+ events.mouseenter();assert.equal(img.src,'icon-anim.webp');timer();assert.equal(img.src,'icon.png');
+ events.touchstart();media.matches=true;change();assert.equal(img.src,'icon.png');
+ events.mouseenter();assert.equal(img.src,'icon.png');media.matches=false;
+ events.mouseenter();doc.hidden=true;visibility();assert.equal(img.src,'icon.png');doc.hidden=false;
+ events.mouseenter();events.error();assert.equal(img.src,'icon.png');events.mouseenter();assert.equal(img.src,'icon.png');
+});
