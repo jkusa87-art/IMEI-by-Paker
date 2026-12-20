@@ -91,7 +91,9 @@
   vendorSel.innerHTML = `<option value="">${T('Rozpoznaj automatycznie')}</option>` + Object.keys(C.VENDORS).filter((k) => k !== 'lenovo-mtm').map((k) => `<option value="${k}">${esc(C.VENDORS[k])}</option>`).join('') + `<option value="other">${T('Inny')}</option>`;
 
   function emptyState() {
-    $('#res').innerHTML = `<div class="empty"><img class="hero-ico" src="icon-anim.webp" alt=""><p>${tab === 'phone' ? T('Wpisz numer IMEI albo zrób zdjęcie naklejki – tu pojawi się model, zdjęcie, parametry i system telefonu.') : T('Wpisz numer seryjny albo zrób zdjęcie naklejki – tu pojawi się producent, data produkcji, gwarancja i parametry.')}</p></div>`;
+    if (window.PakerIconMotion) window.PakerIconMotion.stopAll();
+    $('#res').innerHTML = `<div class="empty"><img class="hero-ico" src="icon.png" data-anim="icon-anim.webp" alt=""><p>${tab === 'phone' ? T('Wpisz numer IMEI albo zrób zdjęcie naklejki – tu pojawi się model, zdjęcie, parametry i system telefonu.') : T('Wpisz numer seryjny albo zrób zdjęcie naklejki – tu pojawi się producent, data produkcji, gwarancja i parametry.')}</p></div>`;
+    if (window.PakerIconMotion) window.PakerIconMotion.attach($('#res'));
   }
   function setTab(t) {
     ++reqId; activeIdentifier = '';
