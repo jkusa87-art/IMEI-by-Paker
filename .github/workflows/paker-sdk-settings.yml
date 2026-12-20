@@ -1,0 +1,34 @@
+name: Paker SDK Settings
+on:
+  pull_request:
+    paths:
+      - 'shared/**'
+      - 'web/sw.js'
+      - 'tools/**'
+      - 'tests/**'
+      - 'sync.sh'
+      - '.github/workflows/paker-sdk-settings.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/build_i18n.py
+        env:
+          PYTHONUTF8: '1'
+      - run: node tests/test.js
+      - run: node --test tests/settings-sdk.test.cjs tests/settings-imei.test.cjs
+      - if: runner.os == 'Linux'
+        run: CHROMIUM="$(command -v google-chrome || command -v chromium)" node tests/settings-imei.browser.cjs
