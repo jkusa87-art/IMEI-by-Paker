@@ -21,4 +21,6 @@ test('aapt exit or timeout cannot become compatible',()=>{
  }
 });
 
-test('safe diagnostic identifies failing side and field without raw metadata',()=>{const r=runner({nextCert:''}),d=[];assert.equal(A.report(sign,aapt,old,next,r.run,(...x)=>d.push(x)).status,'blocked');assert.deepEqual(d,[['candidate','signer-line-count']]);});
+test('safe diagnostic identifies failing side and field without raw metadata',()=>{const r=runner({nextCert:''}),d=[];assert.equal(A.report(sign,aapt,old,next,r.run,(...x)=>d.push(x)).status,'blocked');assert.deepEqual(d,[['candidate','signer-line-count',[]]]);});
+
+test('safe diagnostic preserves label only for SDK-range signer, not digest or subject',()=>{const r=runner({nextCert:'Signer (minSdkVersion=24, maxSdkVersion=32) certificate SHA-256 digest: '+sha+'\nSigner #1 certificate DN: CN=private'}),d=[];assert.equal(A.report(sign,aapt,old,next,r.run,(...x)=>d.push(x)).status,'blocked');assert.deepEqual(d,[['candidate','signer-line-count',['Signer (minSdkVersion=24, maxSdkVersion=32) certificate SHA-256 digest:']]]);assert.ok(!JSON.stringify(d).includes(sha));});
