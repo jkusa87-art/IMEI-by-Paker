@@ -53,6 +53,7 @@ jobs:
           pip install pillow
           TAC_REFRESH=1 ./sync.sh
           node tests/test.js
+          node --test tests/scanner.test.cjs
           node --test tests/settings-sdk.test.cjs tests/settings-imei.test.cjs
           node --test tools/update-policy.test.cjs tools/apk-metadata.test.cjs
       - name: Build Windows app
@@ -96,8 +97,14 @@ jobs:
           pip install pillow
           TAC_REFRESH=1 ./sync.sh
           node tests/test.js
+          node --test tests/scanner.test.cjs
           node --test tests/settings-sdk.test.cjs tests/settings-imei.test.cjs
           node --test tools/update-policy.test.cjs tools/apk-metadata.test.cjs
+      - name: Real browser OCR and synthetic live stream (local only)
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/scanner-browser.py
       - name: Build AppImage
         working-directory: desktop
         run: |
@@ -131,6 +138,7 @@ jobs:
           pip install pillow
           TAC_REFRESH=1 ./sync.sh
           node tests/test.js
+          node --test tests/scanner.test.cjs
           node --test tests/settings-sdk.test.cjs tests/settings-imei.test.cjs
           node --test tools/update-policy.test.cjs tools/apk-metadata.test.cjs
       - name: Klucz do podpisu APK
@@ -177,6 +185,9 @@ jobs:
           [[ -n "$tools" ]]
           aapt="$(dirname "$tools")/aapt"
           "$tools" verify IMEI-Android.apk
+          mkdir -p verified-apk-assets
+          unzip -q IMEI-Android.apk 'assets/ocr/*' 'assets/ocr-engine.js' 'assets/zxing.min.js' -d verified-apk-assets
+          node tools/verify-ocr-assets.cjs verified-apk-assets/assets
           badging=$("$aapt" dump badging IMEI-Android.apk)
           badging="${badging%%$'\n'*}"
           [[ "$badging" == *"name='io.github.jkusa87art.imei'"* ]]
@@ -210,8 +221,55 @@ jobs:
         shell: bash
         run: rm -f "$RUNNER_TEMP/paker.keystore"
 
+  android-webview:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Generate the same local assets as the release APK
+        run: |
+          pip install pillow
+          ./sync.sh
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
+      - name: Enable KVM access
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Native WebView OCR, chooser, live frame and Back
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            adb shell dumpsys webviewupdate
+            adb shell svc wifi disable
+            adb shell svc data disable
+            cd android && gradle connectedDebugAndroidTest --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webview-api-${{ matrix.api }}-test-results
+          path: android/app/build/outputs/androidTest-results/
   publish:
-    needs: [version, windows, android, linux]
+    needs: [version, windows, android, linux, android-webview]
     if: needs.version.outputs.release == 'true' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:

@@ -1,3 +1,5 @@
-## imei 1.2.5
+## imei 1.2.6
 
-Poprawiono czytelność tekstu i kontrolek w interfejsie PakerSoft.
+- Lokalny odczyt IMEI i numeru seryjnego z pliku, zdjęcia oraz na żywo z klatek kamery.
+- Weryfikacja sumy Luhna, wybór i ręczne potwierdzenie rozpoznanych numerów przed sprawdzeniem.
+- Obsługa błędów i ponawianie OCR; zdjęcia pozostają lokalne.

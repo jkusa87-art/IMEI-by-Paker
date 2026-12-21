@@ -34,7 +34,7 @@ Analiza jest lokalna; odnośniki, które przekazują pełny numer, wymagają pot
 - Strona: `./sync.sh`, potem otwórz `web/` przez serwer https lub `localhost`
 - Komputer: `./sync.sh && cd desktop && npm install && npm start`
 - Android: `./sync.sh && cd android && gradle assembleDebug`
-- Testy: `node tests/test.js`
+- Testy: `node tests/test.js` oraz `node --test tests/scanner.test.cjs`; rzeczywisty OCR pliku i klatek syntetycznych: `python tests/scanner-browser.py` (Playwright Chromium, Pillow). Testy natywne Androida: `gradle connectedDebugAndroidTest` z katalogu `android/`. Szczegóły [PS-008](PS-008.md).
 
 ## Wydanie
 Gałąź `wydaj-vX.Y.Z` albo tag `vX.Y.Z` – workflow `Release` buduje `IMEI-Windows.exe`, `IMEI-Android.apk` i `IMEI-Linux.AppImage`. Workflow `Strona` publikuje `web/` ze sprawdzonej wersji bazy. CI testuje trzy platformy, sprawdza monotoniczną wersję i podpis APK oraz publikuje wszystkie instalatory z SHA256SUMS razem.

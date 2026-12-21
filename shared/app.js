@@ -58,7 +58,6 @@
           <button class="btn" id="btnCam">🎥 ${T('Kamera')}</button>
           <button class="btn" id="btnPaste">📋 ${T('Wklej')}</button>
           <input type="file" id="file" accept="image/*" hidden>
-          <input type="file" id="fileCap" accept="image/*" capture="environment" hidden>
         </div>
         <div class="vwrap" id="vwrap" hidden>
           <video id="vid" playsinline muted></video><div class="aim"></div>
@@ -66,7 +65,7 @@
         </div>
         <div class="drop" id="drop">${T('Zrób zdjęcie naklejki, pudełka lub ekranu z numerem – program sam go odczyta. Możesz też przeciągnąć tu zdjęcie albo wkleić je (Ctrl+V).')}</div>
         <div id="ocr" hidden>
-          <div class="ocrrow"><img id="ocrImg" alt=""><div class="grow"><div id="ocrMsg"></div><div class="prog"><i id="ocrBar"></i></div></div></div>
+          <div class="ocrrow"><img id="ocrImg" alt="" hidden><div class="grow"><div id="ocrMsg" role="status" aria-live="polite"></div><div class="prog" role="progressbar" aria-label="OCR" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="ocrBar"></i></div></div></div>
           <div class="cands" id="cands"></div>
         </div>
       </div>
@@ -96,6 +95,7 @@
     if (window.PakerIconMotion) window.PakerIconMotion.attach($('#res'));
   }
   function setTab(t) {
+    camOff();
     ++reqId; activeIdentifier = '';
     tab = t; store.set('tab', t);
     $('#tabPhone').classList.toggle('on', t === 'phone'); $('#tabPhone').setAttribute('aria-selected', t === 'phone');
@@ -462,24 +462,42 @@
   /* ====================== zdjęcie -> numer ====================== */
   const scripts = {};
   function loadScript(src) {
-    if (!scripts[src]) scripts[src] = new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete scripts[src]; bad(new Error(src)); }; document.head.appendChild(s); });
+    if (!scripts[src]) scripts[src] = new Promise((ok, bad) => {
+      const s = document.createElement('script'); s.src = new URL(src, document.baseURI).href;
+      const fail = () => { clearTimeout(timer); s.remove(); delete scripts[src]; bad(new Error('Local scanner library unavailable')); };
+      const timer = setTimeout(fail, 15000);
+      s.onload = () => { clearTimeout(timer); ok(); }; s.onerror = fail; document.head.appendChild(s);
+    });
     return scripts[src];
   }
-  let workerP = null;
-  function getWorker() {
-    if (workerP) return workerP;
-    workerP = loadScript('ocr/tesseract.min.js').then(() => window.Tesseract.createWorker('eng', 1, {
-      workerPath: 'ocr/worker.min.js', corePath: 'ocr/', langPath: 'ocr/', gzip: true, workerBlobURL: false,
-      logger: (m) => { if (m.status === 'recognizing text') { setBar(0.25 + m.progress * 0.75); } else if (/load|initializ/.test(m.status)) setBar(Math.min(0.25, (m.progress || 0) * 0.25)); },
-    })).then(async (w) => { await w.setParameters({ tessedit_pageseg_mode: '11', preserve_interword_spaces: '1' }); return w; })
-      .catch((e) => { workerP = null; throw e; });
-    return workerP;
+  const setBar = (f) => {
+    const pct = Math.max(0, Math.min(100, Math.round(f * 100)));
+    $('#ocrBar').style.width = pct + '%';
+    $('#ocrBar').parentElement.setAttribute('aria-valuenow', String(pct));
+  };
+  const ocrMsg = (t) => { if ($('#ocrMsg').textContent !== t) $('#ocrMsg').textContent = t; };
+  let scan = null;
+  function alive(ctx) { return scan === ctx; }
+  function cancelScan() {
+    const old = scan; scan = null;
+    if (old) { clearTimeout(old.timer); if (old.cleanup) old.cleanup(); old.engine.close(); }
+    $('#ocrImg').removeAttribute('src'); $('#ocrImg').hidden = true;
   }
-  const setBar = (f) => { $('#ocrBar').style.width = Math.round(f * 100) + '%'; };
-  const ocrMsg = (t) => { $('#ocrMsg').textContent = t; };
-
+  function startScan() {
+    cancelScan();
+    const ctx = { tab, timer: null, engine: null, previous: '', count: 0 };
+    ctx.engine = new window.PakerLocalOCR(m => {
+      if (!alive(ctx)) return;
+      if (m.status === 'recognizing text') setBar(0.25 + (m.progress || 0) * 0.75);
+      else if (/load|initializ/.test(m.status)) setBar(Math.min(0.25, (m.progress || 0) * 0.25));
+    });
+    scan = ctx;
+    $('#ocr').hidden = false; $('#cands').innerHTML = ''; setBar(0);
+    return ctx;
+  }
   function toCanvas(src, maxW) {
     const w0 = src.videoWidth || src.naturalWidth || src.width, h0 = src.videoHeight || src.naturalHeight || src.height;
+    if (!w0 || !h0) throw new Error('Image dimensions unavailable');
     const k = Math.min(1, (maxW || 2200) / Math.max(w0, h0));
     const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
@@ -514,9 +532,9 @@
     const out = new Set();
     if (detector) {
       try { (await detector.detect(canvas)).forEach((b) => out.add(b.rawValue)); } catch (e) { /* brak */ }
-      if (out.size || quick) return [...out];
+      if (out.size && quick) return [...out];
     }
-    if (!window.ZXing) { try { await loadScript('zxing.min.js'); } catch (e) { return [...out]; } }
+    if (!window.ZXing) { try { await loadScript('zxing.min.js'); } catch (e) { if (!out.size) throw e; return [...out]; } }
     const W = canvas.width, H = canvas.height;
     if (quick) { const one = zxDecode(canvas); if (one) out.add(one); return [...out]; }
     const n = 6, bh = Math.round(H / n * 1.8);
@@ -584,12 +602,6 @@
     g.putImageData(d, 0, 0);
     return c;
   }
-  function scaleTo(src, longSide) {
-    const k = longSide / Math.max(src.width, src.height), o = document.createElement('canvas');
-    o.width = Math.round(src.width * k); o.height = Math.round(src.height * k);
-    const c = o.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(src, 0, 0, o.width, o.height);
-    return o;
-  }
   function tile(src, tx, ty, nx, ny, up) { // fragment zdjęcia z zakładką, powiększony – dla drobnego napisu
     const W = src.width, H = src.height, ow = W * 0.12, oh = H * 0.12;
     const x0 = Math.max(0, (W / nx) * tx - ow), y0 = Math.max(0, (H / ny) * ty - oh);
@@ -599,86 +611,129 @@
     return o;
   }
 
-  let busy = false;
-  async function processImage(src) {
-    if (busy) return;
-    busy = true;
-    const box = $('#ocr'); box.hidden = false;
-    $('#cands').innerHTML = '';
-    const canvas = toCanvas(src, 2200);
-    $('#ocrImg').src = canvas.toDataURL('image/jpeg', 0.6);
-    setBar(0.03); ocrMsg(T('Szukam kodów kreskowych…'));
-    const found = { imeis: [], serials: [], models: [] };
-    const addFrom = (ex) => {
-      ex.imeis.forEach((x) => { if (!found.imeis.some((y) => y.value === x.value)) found.imeis.push(x); });
-      ex.serials.forEach((x) => { if (!found.serials.some((y) => y.value === x.value)) found.serials.push(x); });
-      ex.models.forEach((x) => { if (!found.models.includes(x)) found.models.push(x); });
-    };
+  const emptyFound = () => ({ imeis: [], serials: [], models: [] });
+  function mergeFound(found, ex) {
+    for (const x of ex.imeis) {
+      const old = found.imeis.find(y => y.value === x.value);
+      if (!old) found.imeis.push(x); else if (x.label && (!old.label || /^IMEI/.test(x.label))) old.label = x.label;
+    }
+    for (const x of ex.serials) {
+      const old = found.serials.find(y => y.value === x.value);
+      if (!old) found.serials.push(x); else if (x.kind === 'sn') old.kind = 'sn';
+    }
+    for (const m of ex.models) if (!found.models.includes(m)) found.models.push(m);
+  }
+  function choices(f, type) {
+    if (type === 'phone') return f.imeis;
+    const labeled = f.serials.filter(x => x.kind === 'sn');
+    return labeled.length ? labeled : f.serials.filter(x => x.kind === 'code');
+  }
+  // Estimate contrast and edge strength at a bounded sampling resolution.
+  function unclear(canvas) {
+    const sm = toCanvas(canvas, 320), w = sm.width, h = sm.height;
+    if (w < 20 || h < 20) return true;
+    const a = sm.getContext('2d').getImageData(0, 0, w, h).data;
+    const gray = new Float32Array(w * h); let sum = 0, sum2 = 0, edge = 0;
+    for (let i = 0; i < gray.length; i++) {
+      const v = (a[4*i]*299 + a[4*i+1]*587 + a[4*i+2]*114) / 1000;
+      gray[i] = v; sum += v; sum2 += v*v;
+      if (i % w) edge += Math.abs(v - gray[i-1]);
+      if (i >= w) edge += Math.abs(v - gray[i-w]);
+    }
+    const n = gray.length;
+    return Math.sqrt(Math.max(0, sum2/n-(sum/n)**2)) < 8 || edge/n < 2;
+  }
+  async function recognize(ctx, canvas, quick) {
+    const found = emptyFound();
+    let barcodeFailed = false;
     try {
-      const codes = await findCodes(canvas);
-      for (const c of codes) {
-        const k = C.classifyCode(c);
-        if (k && k.type === 'imei') addFrom({ imeis: [{ value: k.value, label: T('kod kreskowy') }], serials: [], models: [] });
-        else if (k && k.type === 'serial') addFrom({ imeis: [], serials: [{ value: k.value, kind: 'code' }], models: [] });
+      const codes = await findCodes(canvas, quick);
+      for (const c of codes) mergeFound(found, C.scanCode(c));
+    } catch (e) { barcodeFailed = true; }
+    if (!alive(ctx)) return found;
+    // OCR also runs when a barcode was found, to see IMEI2 / S/N labels and
+    // avoid treating a product code as a serial number without confirmation.
+    const base = toCanvas(canvas, quick ? 1100 : 2000);
+    if (quick && ctx.frame % 3 !== 0 && unclear(base) && !choices(found, ctx.tab).length) return found;
+    ocrMsg(T('Rozpoznaję tekst…'));
+    try {
+      await ctx.engine.init();
+      if (!alive(ctx)) return found;
+      // A raw/contrast pass first, then alternate polarity and crop passes
+      // for engravings; for live, alternate the enhancement each frame.
+      const passes = quick ? [() => preprocess(clone(base)), () => enhance(clone(base), ctx.frame % 2 === 0, 1)] : [
+        () => clone(base), () => preprocess(clone(base)), () => enhance(clone(base), false, 1),
+        () => enhance(clone(base), true, 1), () => crop(base, 0, 0, base.width, base.height, true),
+      ];
+      if (!quick) for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) {
+        passes.push(() => enhance(tile(base, tx, ty, 2, 2, 1.5), false, 1));
+        passes.push(() => enhance(tile(base, tx, ty, 2, 2, 1.5), true, 1));
       }
-      const enough = tab === 'phone' ? found.imeis.length >= 1 : found.serials.length >= 1;
-      if (!enough || !codes.length) {
-        ocrMsg(T('Rozpoznaję tekst… (pierwszy raz pobieram moduł, ok. 10 MB)'));
-        const w = await getWorker();
-        const done = () => (tab === 'phone' ? found.imeis.length >= 1 : found.serials.some((x) => x.kind === 'sn' || x.kind === 'code'));
-        const base = toCanvas(canvas, 2000);
-        // kolejne podejścia: zwykłe, wyrównane tło (dwie polaryzacje), potem powiększone fragmenty (grawer, drobny druk)
-        const passes = [() => preprocess(clone(base)), () => enhance(scaleTo(canvas, 2000), false, 1), () => enhance(scaleTo(canvas, 2000), true, 1),
-          () => enhance(scaleTo(canvas, 1600), false, 1), () => enhance(scaleTo(canvas, 2400), false, 2), () => enhance(scaleTo(canvas, 3000), false, 3)];
-        for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) {
-          passes.push(() => enhance(tile(canvas, tx, ty, 2, 2, 1.7), false, 2));
-          passes.push(() => enhance(tile(canvas, tx, ty, 2, 2, 1.7), true, 2));
-        }
-        for (let i = 0; i < passes.length && !done(); i++) {
-          ocrMsg(T('Rozpoznaję tekst…') + ' (' + (i + 1) + '/' + passes.length + ')');
-          const r = await w.recognize(passes[i]());
-          addFrom(C.extractIds(r.data.text || ''));
-        }
+      for (let i = 0; i < passes.length; i++) {
+        if (!alive(ctx)) return found;
+        if (!quick) ocrMsg(T('Rozpoznaję tekst…') + ' (' + (i + 1) + '/' + passes.length + ')');
+        const r = await ctx.engine.recognize(passes[i]());
+        if (!alive(ctx)) return found;
+        mergeFound(found, C.extractIds(r.text || ''));
+        if (choices(found, ctx.tab).length && (quick || i >= 1)) break;
       }
-      setBar(1);
-      showCands(found);
     } catch (e) {
-      ocrMsg(T('Nie udało się odczytać zdjęcia.') + ' ' + (e && e.message ? e.message : ''));
-    } finally { busy = false; }
+      // Keep genuine barcode results but disclose an incomplete OCR search.
+      if (!alive(ctx)) return found;
+      if (!choices(found, ctx.tab).length) throw e;
+      found.partial = true;
+    }
+    if (barcodeFailed) found.partial = true;
+    return found;
+  }
+  async function processImage(ctx, src) {
+    try {
+      if (!alive(ctx)) return;
+      const canvas = toCanvas(src, 2200);
+      $('#ocrImg').src = canvas.toDataURL('image/jpeg', 0.6); $('#ocrImg').hidden = false;
+      setBar(0.03); ocrMsg(T('Szukam kodów kreskowych…'));
+      const found = await recognize(ctx, canvas, false);
+      if (!alive(ctx)) return;
+      setBar(1); showCands(found);
+    } catch (_) {
+      if (alive(ctx)) { setBar(0); ocrMsg(T('Nie udało się odczytać zdjęcia.') + ' ' + T('Spróbuj ponownie lub wpisz numer ręcznie.')); }
+    } finally { if (alive(ctx)) { ctx.engine.close(); scan = null; } }
   }
   function showCands(f) {
     const items = [];
-    f.imeis.forEach((x) => items.push({ t: 'phone', v: x.value, l: x.label || 'IMEI' }));
+    f.imeis.forEach(x => items.push({ t: 'phone', v: x.value, l: x.label || 'IMEI' }));
     const KIND = { sn: 'S/N', mtm: 'MTM', pn: 'P/N', code: T('kod kreskowy') };
-    f.serials.forEach((x) => items.push({ t: 'pc', v: x.value, l: KIND[x.kind] || 'S/N', kind: x.kind }));
-    const mine = items.filter((x) => x.t === tab);
+    f.serials.sort((a, b) => Number(b.kind === 'sn') - Number(a.kind === 'sn')).forEach(x => items.push({ t: 'pc', v: x.value, l: KIND[x.kind] || 'S/N', kind: x.kind }));
     if (!items.length) { ocrMsg(T('Nie znalazłem numeru na zdjęciu. Zrób ostrzejsze zdjęcie z bliska, prosto, bez odblasków – albo wpisz numer ręcznie.') + ' ' + T('Przy wygrawerowanym numerze oświetl telefon z boku i zrób zdjęcie z bliska.')); return; }
-    ocrMsg(T('Znalezione numery – kliknij, aby sprawdzić:'));
+    ocrMsg((f.partial ? T('Nie udało się odczytać zdjęcia.') + ' ' : '') + T('Wybierz numer, sprawdź i popraw go w polu, a następnie naciśnij Sprawdź.'));
     $('#cands').innerHTML = items.map((x, i) => `<button class="cand${x.t === tab ? '' : ' other'}" data-i="${i}"><small>${esc(x.l)}</small>${esc(x.v)}</button>`).join('')
-      + (f.models.length ? `<div class="mut small">${T('Model z naklejki')}: ${f.models.map((m) => `<button class="lnk" data-m="${esc(m)}">${esc(m)}</button>`).join(', ')}</div>` : '');
-    $('#cands').querySelectorAll('.cand').forEach((b) => {
-      b.onclick = () => { const x = items[+b.dataset.i]; if (x.t !== tab) setTab(x.t); $('#num').value = x.v; if (x.kind === 'mtm') vendorSel.value = 'lenovo'; check(); };
+      + (f.models.length ? `<div class="mut small">${T('Model z naklejki')}: ${f.models.map(m => `<button class="lnk" data-m="${esc(m)}">${esc(m)}</button>`).join(', ')}</div>` : '');
+    $('#cands').querySelectorAll('.cand').forEach(b => {
+      b.onclick = () => { const x = items[+b.dataset.i]; if (x.t !== tab) setTab(x.t); $('#num').value = x.v; if (x.kind === 'mtm') vendorSel.value = 'lenovo'; $('#num').focus(); };
     });
-    $('#cands').querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { if (tab !== 'pc') setTab('pc'); $('#model').value = b.dataset.m; if ($('#num').value) check(); }; });
-    // jeden pewny wynik – od razu sprawdzamy
-    const best = mine.filter((x) => x.t === 'phone' || x.kind === 'sn' || x.kind === 'code');
-    if (best.length) {
-      $('#num').value = best[0].v;
-      if (tab === 'pc' && f.models.length && !$('#model').value) $('#model').value = f.models[0];
-      check();
-    }
+    $('#cands').querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { if (tab !== 'pc') setTab('pc'); $('#model').value = b.dataset.m; }; });
+    // Prefill only an unambiguous candidate; checking/history/network requires
+    // an explicit user action, even for a stable live result.
+    const best = choices(f, tab);
+    if (best.length === 1) $('#num').value = best[0].value;
   }
   function loadFile(file) {
-    if (!file || !/^image\//.test(file.type) || file.size > 25 * 1024 * 1024) { toast(T('To nie jest obraz.')); return; }
-    const url = URL.createObjectURL(file), img = new Image();
-    img.onload = () => { if (img.naturalWidth * img.naturalHeight > 40_000_000) { URL.revokeObjectURL(url); toast(T('To nie jest obraz.')); return; } processImage(img).finally(() => URL.revokeObjectURL(url)); };
-    img.onerror = () => { URL.revokeObjectURL(url); toast(T('To nie jest obraz.')); };
+    if (!file) return;
+    camOff();
+    const ctx = startScan();
+    const bad = () => { if (alive(ctx)) { ctx.engine.close(); scan = null; ocrMsg(T('To nie jest obraz.') + ' ' + T('Spróbuj ponownie lub wpisz numer ręcznie.')); } };
+    if ((file.type && file.type !== 'application/octet-stream' && !/^image\//.test(file.type)) || !file.size || file.size > 25 * 1024 * 1024) { bad(); return; }
+    ocrMsg(T('Rozpoznaję tekst…'));
+    const img = new Image(), url = URL.createObjectURL(file);
+    const timer = setTimeout(() => { ctx.cleanup(); bad(); }, 15000);
+    ctx.cleanup = () => { clearTimeout(timer); URL.revokeObjectURL(url); img.onload = img.onerror = null; };
+    img.onload = () => { ctx.cleanup(); if (!img.naturalWidth || img.naturalWidth * img.naturalHeight > 40_000_000) { bad(); return; } processImage(ctx, img); };
+    img.onerror = () => { ctx.cleanup(); bad(); };
     img.src = url;
   }
-  const touch = matchMedia('(pointer: coarse)').matches;
-  $('#btnPhoto').onclick = () => (touch ? $('#fileCap') : $('#file')).click();
-  $('#file').onchange = (e) => { loadFile(e.target.files[0]); e.target.value = ''; };
-  $('#fileCap').onchange = (e) => { loadFile(e.target.files[0]); e.target.value = ''; };
+  // Gallery/file selection must be available on touch devices as well.
+  $('#btnPhoto').onclick = () => { camOff(); $('#file').click(); };
+  $('#file').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
   $('#btnPaste').onclick = async () => {
     try {
       if (navigator.clipboard && navigator.clipboard.read) {
@@ -707,41 +762,90 @@
   document.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) loadFile(f); });
   drop.onclick = () => $('#btnPhoto').click();
 
-  /* kamera na żywo: kod kreskowy odczytuje się sam, napisy – przyciskiem „Zrób zdjęcie” */
-  let stream = null, loop = 0;
-  async function camOn() {
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-    } catch (e) { toast(T('Nie udało się włączyć kamery.')); return; }
-    const v = $('#vid'); v.srcObject = stream; await v.play().catch(() => {});
-    $('#vwrap').hidden = false; $('#drop').hidden = true; $('#btnCam').classList.add('on');
-    const tick = async () => {
-      if (!stream) return;
-      if (v.videoWidth && !busy) {
-        const c = toCanvas(v, 1280);
-        const w = c.width, h = c.height;
-        const mid = crop(c, Math.round(w * 0.1), Math.round(h * 0.25), Math.round(w * 0.8), Math.round(h * 0.5));
-        const codes = await findCodes(mid, true);
-        for (const raw of codes) {
-          const k = C.classifyCode(raw);
-          if (k && ((tab === 'phone' && k.type === 'imei') || (tab === 'pc' && k.type === 'serial'))) {
-            if (navigator.vibrate) navigator.vibrate(60);
-            camOff(); $('#num').value = k.value; check(); return;
-          }
-        }
-      }
-      loop = setTimeout(tick, 350);
-    };
-    tick();
+  /* Live scan: exactly one job at a time, next frame only after processing
+     and a delay. Two matching candidate sets are required before stopping. */
+  let stream = null, opening = false, cameraEpoch = 0;
+  function releaseCamera() {
+    ++cameraEpoch; opening = false;
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null; $('#vid').srcObject = null;
+    $('#vwrap').hidden = true; $('#drop').hidden = false; $('#btnCam').classList.remove('on');
   }
   function camOff() {
-    clearTimeout(loop);
-    if (stream) stream.getTracks().forEach((t) => t.stop());
-    stream = null; $('#vwrap').hidden = true; $('#drop').hidden = false; $('#btnCam').classList.remove('on');
+    const active = !!stream || opening || !!scan;
+    releaseCamera(); cancelScan();
+    if (active) { $('#ocr').hidden = true; $('#cands').innerHTML = ''; }
+    return active;
   }
-  $('#btnCam').onclick = () => (stream ? camOff() : camOn());
+  function frameInAim(v) {
+    // CSS uses object-fit: cover; map the visible overlay back to sensor pixels.
+    const w = v.videoWidth, h = v.videoHeight, box = v.getBoundingClientRect();
+    const k = Math.max(box.width/w, box.height/h);
+    const offsetX = (w*k-box.width)/2, offsetY = (h*k-box.height)/2;
+    const x = (offsetX+box.width*.1)/k, y = (offsetY+box.height*.25)/k;
+    const rw = box.width*.8/k, rh = box.height*.5/k;
+    const scale = Math.min(1, 1280/Math.max(rw,rh)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(rw*scale)); c.height = Math.max(1, Math.round(rh*scale));
+    c.getContext('2d').drawImage(v,x,y,rw,rh,0,0,c.width,c.height);
+    return c;
+  }
+  async function camOn() {
+    camOff(); const ctx = startScan(), epoch = ++cameraEpoch;
+    opening = true; ctx.frame = 0;
+    ocrMsg(T('Ustaw numer w ramce. Odczyt na żywo…'));
+    let acquired;
+    try {
+      acquired = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+      if (epoch !== cameraEpoch || !alive(ctx)) { acquired.getTracks().forEach(t => t.stop()); return; }
+      stream = acquired; opening = false;
+      const v = $('#vid'); v.srcObject = stream;
+      $('#vwrap').hidden = false; $('#drop').hidden = true; $('#btnCam').classList.add('on');
+      await v.play();
+      if (!alive(ctx)) return;
+      acquired.getVideoTracks().forEach(t => t.addEventListener('ended', () => { if (alive(ctx)) { camOff(); toast(T('Nie udało się włączyć kamery.')); } }));
+      const tick = async () => {
+        if (!alive(ctx) || !stream) return;
+        try {
+          if (v.videoWidth && v.videoHeight && v.readyState >= 2 && v.clientWidth && v.clientHeight) {
+            ctx.frame++; const c = frameInAim(v);
+            setBar(0.03); ocrMsg(T('Ustaw numer w ramce. Odczyt na żywo…'));
+            const blurry = unclear(c);
+            const found = await recognize(ctx, c, true);
+            if (!alive(ctx)) return;
+            const key = choices(found, ctx.tab).map(x => x.value).sort().join('|');
+            ctx.count = key && key === ctx.previous ? ctx.count + 1 : key ? 1 : 0;
+            ctx.previous = key;
+            if (ctx.count >= 2) {
+              ctx.engine.close(); scan = null; releaseCamera(); setBar(1); showCands(found); return;
+            }
+            ocrMsg(key ? T('Trzymaj kamerę nieruchomo, potwierdzam odczyt…') : blurry ? T('Obraz nieostry lub mały kontrast. Przybliż numer i unikaj odblasków.') : T('Ustaw numer w ramce. Odczyt na żywo…'));
+          }
+        } catch (_) {
+          if (alive(ctx)) { ctx.engine.close(); scan = null; releaseCamera(); setBar(0); ocrMsg(T('Nie udało się odczytać zdjęcia.') + ' ' + T('Spróbuj ponownie lub wpisz numer ręcznie.')); }
+          return;
+        }
+        if (alive(ctx)) ctx.timer = setTimeout(tick, 700);
+      };
+      tick();
+    } catch (e) {
+      if (!alive(ctx)) return;
+      ctx.engine.close(); scan = null; releaseCamera();
+      ocrMsg((e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? T('Brak uprawnień do kamery.') : T('Nie udało się włączyć kamery.')) + ' ' + T('Spróbuj ponownie lub wpisz numer ręcznie.'));
+    }
+  }
+  $('#btnCam').onclick = () => (stream || opening ? camOff() : camOn());
   $('#btnCamOff').onclick = camOff;
-  $('#btnShot').onclick = () => { const v = $('#vid'); if (!v.videoWidth) return; const c = toCanvas(v, 2200); camOff(); processImage(c); };
+  $('#btnShot').onclick = () => {
+    const v = $('#vid'); if (!v.videoWidth || !v.videoHeight || v.readyState < 2) { toast(T('Spróbuj ponownie lub wpisz numer ręcznie.')); return; }
+    try { const c = toCanvas(v, 2200); camOff(); processImage(startScan(), c); }
+    catch (_) { camOff(); toast(T('Nie udało się odczytać zdjęcia.')); }
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && (stream || opening)) camOff(); });
+  window.addEventListener('pagehide', camOff);
+  window.addEventListener('orientationchange', () => { if (scan && stream) { scan.previous = ''; scan.count = 0; } });
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && camOff()) e.preventDefault(); });
+  // Native Android Back/onStop: close camera and cancel OCR before navigating.
+  window.pakerStopScanner = camOff;
 
   /* start */
   setTab(tab);
