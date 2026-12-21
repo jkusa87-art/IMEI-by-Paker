@@ -6,9 +6,10 @@ android {
         applicationId 'io.github.jkusa87art.imei'
         minSdk 24
         targetSdk 34
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // wersja z tagu wydania (np. v1.0.0 -> 1.0.0 / 10000)
-        versionName((project.findProperty('verName') ?: '1.2.5') as String)
-        versionCode((project.findProperty('verCode') ?: '10205') as Integer)
+        versionName((project.findProperty('verName') ?: '1.2.6') as String)
+        versionCode((project.findProperty('verCode') ?: '10206') as Integer)
     }
     // wspólny klucz rodziny Paker (alias „paker”), w GitHub Actions z sekretów
     signingConfigs {
@@ -34,4 +35,7 @@ android {
 }
 dependencies {
     implementation 'androidx.webkit:webkit:1.11.0'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:core:1.6.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
 }

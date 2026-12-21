@@ -37,7 +37,7 @@ test('motion SDK is local, static first and cached offline, and installer respec
  assert.match(app,/PakerIconMotion\.attach/);
  assert.match(app,/PakerIconMotion\.stopAll/);
  assert.match(sw,/'paker-icon-motion\.js'/);
- assert.match(sw,/paker-imei-v6/);
+ assert.match(sw,/paker-imei-v7/);
  assert.match(read('shared/style.css'),/prefers-reduced-motion: reduce/);
  assert.match(read('desktop/installer/imei.nsi'),/SystemParametersInfoW\(i 0x1042/);
 });
