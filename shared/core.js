@@ -323,35 +323,47 @@
   const VENDORS = { dell: 'Dell', lenovo: 'Lenovo', 'lenovo-mtm': 'Lenovo', hp: 'HP', apple: 'Apple', asus: 'ASUS', acer: 'Acer', msi: 'MSI', microsoft: 'Microsoft Surface', samsung: 'Samsung', huawei: 'Huawei', toshiba: 'Toshiba / Dynabook', gigabyte: 'Gigabyte' };
 
   /* ====================== tekst ze zdjęcia ====================== */
-  const DIGITISH = { O: '0', Q: '0', D: '0', I: '1', L: '1', '|': '1', '!': '1', Z: '2', S: '5', B: '8', G: '6', T: '7' };
-  function fixDigits(tok) { return tok.replace(/[OQDIL|!ZSBGT]/g, (c) => DIGITISH[c]); }
-
-  /* Wyszukuje IMEI (ze sprawdzeniem sumy) i numery seryjne w tekście z OCR albo z kodu kreskowego */
+  // Do not repair OCR characters or manufacture a check digit. The manual
+  // IMEI entry parser still supports IMEISV and 14-digit input explicitly.
   function extractIds(text) {
     const res = { imeis: [], serials: [], models: [] };
     const seen = new Set();
-    const addImei = (v, label) => { if ((luhnOk(v) || /^\d{14}$|^\d{16}$/.test(v)) && !seen.has(v)) { seen.add(v); res.imeis.push({ value: v, label }); } };
+    const addImei = (v, label) => {
+      if (!luhnOk(v)) return;
+      const old = res.imeis.find(x => x.value === v);
+      if (old) { if (!old.label && label) old.label = label; return; }
+      res.imeis.push({ value: v, label });
+    };
     const addSer = (v, kind) => {
       v = v.replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g, '');
       if (v.length < 5 || v.length > 24 || seen.has(kind + v)) return;
-      if (/^(NUMBER|SERIAL|MODEL|TYPE|INPUT|MADE|CHINA|RATING)/.test(v)) return;
+      if (/^(NUMBER|SERIAL|MODEL|TYPE|INPUT|MADE|CHINA|RATING)/.test(v) || /^\d{15,}$/.test(v)) return;
       seen.add(kind + v); res.serials.push({ value: v, kind });
     };
-    const lines = String(text || '').toUpperCase().replace(/\r/g, '').split('\n');
+    // Split only at actual IMEI labels (never combine digits across labels).
+    const lines = String(text || '').toUpperCase().replace(/\r/g, '').replace(/(^|[^A-Z0-9])IMEI(?=\s|[12:]|$)/g, '$1\nIMEI').split('\n');
+    const digitsOnly = /^\d+(?:[ \t./-]+\d+)*$/;
     for (let li = 0; li < lines.length; li++) {
-      let line = lines[li];
-      const isImeiLine = /IMEI|1MEI|IME1|MEID/.test(line);
-      // cyfry rozdzielone spacją / myślnikiem / ukośnikiem sklejamy
-      let joined = line.replace(/(\d)[ \-/.](?=\d)/g, '$1');
-      // przy słowie IMEI poprawiamy pomylone litery w długich ciągach
-      joined = joined.replace(/[0-9OQDILZSBGT|!]{14,18}/g, (t) => ((t.match(/\d/g) || []).length >= 11 ? fixDigits(t) : t));
-      const runs = joined.match(/\d{14,17}/g) || [];
-      const label = (/IMEI\s*2|IMEI2|SIM\s*2/.test(line) ? 'IMEI 2' : /IMEI\s*1|IMEI1|SIM\s*1/.test(line) ? 'IMEI 1' : isImeiLine ? 'IMEI' : '');
+      const line = lines[li].trim();
+      const labeled = /^IMEI(?:\s*([12])(?=\s*[:#.]|\s+|$))?(?:\s*[:#.]\s*|\s+|$)/.exec(line);
+      const label = labeled ? 'IMEI' + (labeled[1] ? ' ' + labeled[1] : '') : '';
+      const body = (labeled ? line.slice(labeled[0].length) : line).trim();
+      // Reject substrings of longer, invalid or alphanumeric tokens. Spaces
+      // inside a printed number are allowed; no O→0 or I→1 substitutions.
+      const runs = body.match(/(?:^|[^A-Z0-9])\d+(?:[ \t./-]+\d+)*(?![A-Z0-9])/g) || [];
       for (const r of runs) {
-        if (r.length === 15) addImei(r, label);
-        else if (r.length === 14 && isImeiLine) addImei(r, label);
-        else if (r.length === 16 && /IMEISV/.test(line)) addImei(r, 'IMEISV');
-        else for (let i = 0; i + 15 <= r.length; i++) if (luhnOk(r.substr(i, 15))) { addImei(r.substr(i, 15), label); break; }
+        const raw = r.replace(/^[^0-9]/, '').replace(/[ \t./-]/g, '');
+        if (raw.length === 15) addImei(raw, label);
+      }
+      if (labeled && (!body || digitsOnly.test(body))) {
+        let acc = body.replace(/\D/g, '');
+        for (let j = li + 1; j < Math.min(lines.length, li + 5) && acc.length < 15; j++) {
+          const next = lines[j].trim();
+          if (!next) continue;
+          if (!digitsOnly.test(next)) break;
+          acc += next.replace(/\D/g, '');
+        }
+        if (acc.length === 15) addImei(acc, label);
       }
       // numery seryjne i modele
       const nextTok = () => ((lines[li + 1] || '').trim().split(/\s+/)[0] || '');
@@ -365,19 +377,16 @@
       const reMo = /(?:^|[^A-Z])MODEL\s*(?:NO\.?|NAME|NUMBER)?\s*[:#.]?\s*([A-Z0-9][A-Z0-9 \-\/+]{2,30})/g;
       while ((m = reMo.exec(line))) { const v = m[1].trim(); if (v.length >= 3) res.models.push(v); }
     }
-    // numer rozbity na fragmenty w kilku liniach (rozpoznany tekst z grawera): sklejamy sąsiednie grupy cyfr
-    if (/IMEI|1MEI|IME1|MEID/.test(String(text || '').toUpperCase())) {
-      const toks = String(text || '').match(/\d{3,}/g) || [];
-      for (let a = 0; a < toks.length; a++) {
-        let acc = '';
-        for (let b = a; b < Math.min(toks.length, a + 4); b++) {
-          acc += toks[b];
-          if (acc.length === 15) { if (b > a) addImei(acc, ''); break; }
-          if (acc.length > 15) break;
-        }
-      }
-    }
     return res;
+  }
+  // Strict scan result, unlike classifyCode which also supports IMEISV/manual paste.
+  function scanCode(text) {
+    const t = String(text || '').trim().toUpperCase();
+    const ex = extractIds(t);
+    if (ex.imeis.length || ex.serials.some(x => x.kind === 'sn')) return ex;
+    if (/^[A-Z0-9][A-Z0-9-]{4,23}$/.test(t) && /[A-Z]/.test(t) && /\d/.test(t)) ex.serials.push({ value: t, kind: 'code' });
+    // Unlabelled numeric product codes can be EAN/GTIN rather than serials.
+    return ex;
   }
   /* Zawartość kodu kreskowego: czysty IMEI albo numer seryjny */
   function classifyCode(text) {
@@ -559,7 +568,7 @@
     maskId, tacRecord, externalUrl, containsIdentifier,
     luhnDigit, luhnOk, parseImei, RBI, parseSpecs, nice, samsungRegion, brandCountry,
     guessVendor, decodeSerial, decodeApple, decodeHp, decodeDell, vendorLinks, driverLinks, phoneDriverLinks, VENDORS, isLenovoMtm, weekDate,
-    extractIds, classifyCode, fixDigits,
+    extractIds, scanCode, classifyCode,
     cleanWiki, findInfobox, infoboxSpecs, splitTop, titleMatches, SPEC_KEYS,
   };
 });

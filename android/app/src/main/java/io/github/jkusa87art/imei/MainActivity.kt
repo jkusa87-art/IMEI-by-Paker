@@ -62,12 +62,25 @@ class MainActivity : Activity() {
         s.domStorageEnabled = true
         s.mediaPlaybackRequiresUserGesture = false
         s.allowFileAccess = false
-        s.allowContentAccess = false
+        // Gallery files are scoped content:// URIs granted by ACTION_OPEN_DOCUMENT.
+        // File URL access stays disabled, and only the local page can trigger a picker.
+        s.allowContentAccess = true
         s.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
         web.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                loader.shouldInterceptRequest(request.url) ?: if (local(request.url)) WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(byteArrayOf())) else null
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val response = loader.shouldInterceptRequest(request.url)
+                if (response != null) {
+                    // Explicit MIME for dedicated worker, its standalone WASM JS and
+                    // compressed language model (gzip is data, not Content-Encoding).
+                    val path = request.url.path.orEmpty()
+                    if (path.endsWith(".js")) response.mimeType = "application/javascript"
+                    else if (path.endsWith(".wasm")) response.mimeType = "application/wasm"
+                    else if (path.endsWith(".traineddata.gz")) response.mimeType = "application/octet-stream"
+                    return response
+                }
+                return if (local(request.url)) WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(byteArrayOf())) else null
+            }
 
             // przejścia poza aplikację otwieramy w przeglądarce
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -110,13 +123,27 @@ class MainActivity : Activity() {
 
             override fun onShowFileChooser(webView: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 fileCb?.onReceiveValue(null)
+                fileCb = null
+                if (!local(Uri.parse(webView.url ?: "")) || params.mode != FileChooserParams.MODE_OPEN) {
+                    callback.onReceiveValue(null)
+                    return true
+                }
                 fileCb = callback
                 return try {
-                    startActivityForResult(params.createIntent(), REQ_FILE)
+                    // The WebView capture attribute previously forced a camera picker
+                    // on touch devices; always allow a real gallery/document selection.
+                    val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "image/*"
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivityForResult(pick, REQ_FILE)
                     true
                 } catch (e: Exception) {
+                    fileCb?.onReceiveValue(null)
                     fileCb = null
-                    false
+                    toast(tr(R.string.no_app))
+                    true
                 }
             }
         }
@@ -132,7 +159,11 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+        web.evaluateJavascript("Boolean(window.pakerStopScanner && window.pakerStopScanner())") { stopped ->
+            if (stopped != "true" && !isFinishing && !isDestroyed) {
+                if (web.canGoBack()) web.goBack() else super.onBackPressed()
+            }
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -155,9 +186,23 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_FILE) {
-            fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+            val selected = if (resultCode == RESULT_OK) {
+                data?.data ?: data?.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.uri
+            } else null
+            val allowed = selected?.takeIf { uri ->
+                uri.scheme == "content" && try {
+                    val mime = contentResolver.getType(uri)
+                    mime == null || mime.startsWith("image/") || mime == "application/octet-stream"
+                } catch (_: Exception) { false }
+            }
+            fileCb?.onReceiveValue(allowed?.let { arrayOf(it) })
             fileCb = null
         }
+    }
+
+    override fun onStop() {
+        if (::web.isInitialized) web.evaluateJavascript("window.pakerStopScanner && window.pakerStopScanner()", null)
+        super.onStop()
     }
 
     override fun onDestroy() {
