@@ -125,3 +125,6 @@ input:focus,select:focus{outline:2px solid var(--acc2);outline-offset:0;border-c
   .prog i, .toast { transition: none !important; }
   .hero-ico { transform: none !important; }
 }
+
+/* PakerSoft: kontrast i czytelność sterowania */
+:root[data-theme="light"] .btn.pri { color:#110b04; }
