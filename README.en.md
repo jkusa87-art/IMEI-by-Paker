@@ -11,4 +11,4 @@ Web: https://jkusa87-art.github.io/IMEI-by-Paker/
 
 14 languages. Build: `./sync.sh` (Node 22, Python 3 + Pillow). Tests: `node tests/test.js`. Release: branch `wydaj-vX.Y.Z` or tag `vX.Y.Z`. All three packages must pass verification and the Android certificate must match the previous release. The TAC source revision is reviewed and pinned; it is not an authoritative GSMA register.
 
-Author: jkusa87-art · License: GPL v3 · Third-party: `THIRD-PARTY-NOTICES.txt`
+Author: pakersoft.com · License: GPL v3 · Third-party: `THIRD-PARTY-NOTICES.txt`

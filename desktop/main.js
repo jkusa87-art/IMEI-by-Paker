@@ -1,4 +1,4 @@
-/* IMEI by Paker – okno programu (Electron). Interfejs: wspólny kod z shared/ (folder app/). GPL-3.0, (C) 2026 jkusa87-art */
+/* IMEI by Paker – okno programu (Electron). Interfejs: wspólny kod z shared/ (folder app/). GPL-3.0, (C) 2026 PakerSoft (pakersoft.com) */
 const { app, BrowserWindow, Menu, shell, session, protocol, net } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');

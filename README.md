@@ -41,4 +41,4 @@ Gałąź `wydaj-vX.Y.Z` albo tag `vX.Y.Z` – workflow `Release` buduje `IMEI-Wi
 
 Baza TAC: źródło [MoazEb/tac-database](https://github.com/MoazEb/tac-database) deklaruje MIT, lecz jest złożone z danych społecznościowych i zewnętrznych. Nie jest oficjalną bazą GSMA i nie potwierdza oryginalności, legalności, kradzieży ani blokady operatora. Data i skrót rewizji widoczne w wyniku. Nie przeprowadzono niezależnej weryfikacji praw do poszczególnych danych źródłowych. Aktualizacja: po przeglądzie źródeł zmień commit, datę i Git blob w `tools/build-tac.js`, zwiększ wersję cache w `web/sw.js` i wykonaj `TAC_REFRESH=1 ./sync.sh`. Konflikty TAC są wyświetlane jako wiele rekordów, bez automatycznego wyboru.
 
-Autor: jkusa87-art · Licencja: GPL v3 (`LICENSE.txt`) · Biblioteki i dane: `THIRD-PARTY-NOTICES.txt`
+Autor: pakersoft.com · Licencja: GPL v3 (`LICENSE.txt`) · Biblioteki i dane: `THIRD-PARTY-NOTICES.txt`

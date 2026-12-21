@@ -1,4 +1,4 @@
-/* IMEI by Paker — interfejs (strona, Electron, WebView Androida). GPL-3.0, (C) 2026 jkusa87-art */
+/* IMEI by Paker — interfejs (strona, Electron, WebView Androida). GPL-3.0, (C) 2026 PakerSoft (pakersoft.com) */
 // Etykiety z core.js (dla skryptu tłumaczeń): T('Sterowniki i BIOS') T('Sterowniki dla Twojego numeru (Dell)') T('Sterowniki USB i program na komputer') T('Sterowniki USB dla Androida (producenci)')
 (function () {
   'use strict';

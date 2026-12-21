@@ -1,5 +1,5 @@
 /* IMEI by Paker – logika bez interfejsu (IMEI, TAC, numery seryjne, odczyt tekstu ze zdjęcia, Wikipedia).
-   GPL-3.0, (C) 2026 jkusa87-art. Działa w przeglądarce, w Electronie, w WebView Androida i w Node (testy). */
+   GPL-3.0, (C) 2026 PakerSoft (pakersoft.com). Działa w przeglądarce, w Electronie, w WebView Androida i w Node (testy). */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.PakerIMEI = factory();
