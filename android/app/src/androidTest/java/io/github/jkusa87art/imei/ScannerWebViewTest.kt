@@ -96,7 +96,11 @@ class ScannerWebViewTest {
                 // return a scoped content URI (not a synthetic JS File).
                 val result = Instrumentation.ActivityResult(Activity.RESULT_OK,
                     Intent().setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                val monitor = instrumentation.addMonitor(IntentFilter(Intent.ACTION_OPEN_DOCUMENT), result, true)
+                val filter = IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    addDataType("image/*")
+                }
+                val monitor = instrumentation.addMonitor(filter, result, true)
                 try {
                     tap(scenario,"btnPhoto")
                     waitFor(scenario,"document.getElementById('num').value === '$a'")
