@@ -23,6 +23,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -69,6 +70,12 @@ class ScannerWebViewTest {
     @Test fun chooserOcrLiveAndBack() {
         val context = instrumentation.targetContext
         val resolver = context.contentResolver
+        // Fail early if Android packaged the language model under a different
+        // path or changed its bytes. Tests still require actual OCR below.
+        val model = context.assets.open("ocr/eng.traineddata").use { it.readBytes() }
+        assertEquals(5199098, model.size)
+        val sha = MessageDigest.getInstance("SHA-256").digest(model).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        assertEquals("5dc5d8d640a212c9d6184921ba103b186f50e0fed9ee716c53e6b312b400d747", sha)
         // A temporary synthetic image in MediaStore exercises the platform URI
         // file callback; no real user gallery/image or account is touched.
         val uri = requireNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
@@ -92,6 +99,10 @@ class ScannerWebViewTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 waitFor(scenario,"!!window.PakerLocalOCR && !!document.getElementById('btnPhoto')")
                 assertEquals("true", eval(scenario, "location.origin === 'https://appassets.androidplatform.net'"))
+                // Verify actual WebView asset routing as well as native ZIP contents.
+                eval(scenario, "window.fixtureModelBytes=0; fetch('ocr/eng.traineddata').then(r=>{if(!r.ok)throw Error('HTTP '+r.status); return r.arrayBuffer()}).then(b=>{window.fixtureModelBytes=b.byteLength}).catch(()=>{window.fixtureModelBytes=-1}); true")
+                waitFor(scenario, "window.fixtureModelBytes !== 0", 30000L)
+                assertEquals("5199098", eval(scenario,"window.fixtureModelBytes"))
                 // Intercept the actual native ACTION_OPEN_DOCUMENT chooser and
                 // return a scoped content URI (not a synthetic JS File).
                 val result = Instrumentation.ActivityResult(Activity.RESULT_OK,

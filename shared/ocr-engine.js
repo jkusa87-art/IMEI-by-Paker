@@ -50,7 +50,7 @@
         // Use the standalone, non-SIMD LSTM WASM JS bundle on every WebView;
         // no CDN fallback or separate binary/MIME guess is required.
         await this.request('load', { options: { lstmOnly: true, corePath: local('tesseract-core-lstm.wasm.js'), logging: false } });
-        await this.request('loadLanguage', { langs: 'eng', options: { langPath: local(''), cacheMethod: 'none', gzip: true, lstmOnly: true } });
+        await this.request('loadLanguage', { langs: 'eng', options: { langPath: local(''), cacheMethod: 'none', gzip: false, lstmOnly: true } });
         await this.request('initialize', { langs: 'eng', oem: 1 });
         await this.request('setParameters', { params: { tessedit_pageseg_mode: '11', preserve_interword_spaces: '1' } });
         this.ready = true;

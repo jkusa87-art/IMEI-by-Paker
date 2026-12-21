@@ -72,11 +72,11 @@ class MainActivity : Activity() {
                 val response = loader.shouldInterceptRequest(request.url)
                 if (response != null) {
                     // Explicit MIME for dedicated worker, its standalone WASM JS and
-                    // compressed language model (gzip is data, not Content-Encoding).
+                    // raw language model; APK ZIP compression is independent.
                     val path = request.url.path.orEmpty()
                     if (path.endsWith(".js")) response.mimeType = "application/javascript"
                     else if (path.endsWith(".wasm")) response.mimeType = "application/wasm"
-                    else if (path.endsWith(".traineddata.gz")) response.mimeType = "application/octet-stream"
+                    else if (path.endsWith(".traineddata")) response.mimeType = "application/octet-stream"
                     return response
                 }
                 return if (local(request.url)) WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(byteArrayOf())) else null

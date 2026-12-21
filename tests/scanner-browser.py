@@ -20,7 +20,7 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=str(ROOT / 'shared'), **k)
     def do_GET(self):
         self.paths.append(self.path)
-        if self.model_error and self.path.endswith('/ocr/eng.traineddata.gz'):
+        if self.model_error and self.path.endswith('/ocr/eng.traineddata'):
             self.send_error(404); return
         return super().do_GET()
     def log_message(self, *_): pass
@@ -123,7 +123,7 @@ try:
         page.evaluate('() => { navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException("denied","NotAllowedError")}; return true; }')
         page.locator('#btnCam').click(); expect(page.locator('#ocrMsg')).to_contain_text('Brak uprawnień do kamery.')
         page.locator('#num').fill(A); expect(page.locator('#num')).to_have_value(A)
-        assert any('/ocr/eng.traineddata.gz' in x for x in Handler.paths)
+        assert any('/ocr/eng.traineddata' in x for x in Handler.paths)
         print('PASS: real OCR, dual IMEI, serial, missing model retry, invalid image, stable live scan, privacy')
         browser.close()
 finally:
