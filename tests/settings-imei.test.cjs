@@ -7,7 +7,7 @@ test('SDK scripts load before existing gear and cache includes all three assets'
  for(let i=1;i<names.length;i++)assert.ok(html.indexOf(names[i-1])>=0&&html.indexOf(names[i-1])<html.indexOf(names[i]));
  assert.match(html,/href="settings-profile\.css"/);
  assert.match(read('shared/paker-theme.js'),/profileCleanup = window.PakerProfileUI.mount/);
- assert.match(read('shared/paker-theme.js'),/storage: window.localStorage/);assert.match(read('shared/paker-theme.js'),/if \(profileCleanup\) \{ profileCleanup\(\)/);
+ assert.match(read('shared/paker-theme.js'),/storage: window.localStorage/);assert.match(read('shared/paker-theme.js'),/if \(profileCleanup\) \{ var pc = profileCleanup; profileCleanup = null; pc\(\)/);
  for(const n of [...names,'settings-profile.css'])assert.ok(read('web/sw.js').includes("'"+n+"'"));
  assert.match(read('sync.sh'),/cp -r shared\/\. "\$d\/"/);
 });
