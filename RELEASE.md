@@ -1,5 +1,5 @@
-## imei 1.2.6
+## imei 1.2.7
 
-- Lokalny odczyt IMEI i numeru seryjnego z pliku, zdjęcia oraz na żywo z klatek kamery.
-- Weryfikacja sumy Luhna, wybór i ręczne potwierdzenie rozpoznanych numerów przed sprawdzeniem.
-- Obsługa błędów i ponawianie OCR; zdjęcia pozostają lokalne.
+Nowy przycisk „Prześlij uwagi” na dolnym pasku. Otwiera Centrum zgłoszeń PakerSoft, a wiadomość trafia na pakersoft@gmail.com.
+
+New “Send feedback” button in the bottom bar. It opens the PakerSoft Feedback Center, and the message goes to pakersoft@gmail.com.
