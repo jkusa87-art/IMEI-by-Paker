@@ -1,5 +1,5 @@
-## imei 1.2.8
+## imei 1.2.9
 
-Dezinstalator usuwa skróty programu z pulpitu i menu Start, a obce zostawia. Linki i dolny pasek prowadzą na pakersoft.com. Lista programów na pasku znów się odświeża.
+Telefon: ikony języka, trybu i ustawień są na stałe w górnym pasku, na prawo od nazwy programu, i nie nachodzą na treść przy przewijaniu. Nagłówek zajmuje mniej miejsca, a przełącznik „Zapisuj historię” jest w jednym wierszu z opisem.
 
-The uninstaller removes the program’s shortcuts from the desktop and Start menu and leaves others alone. Links and the bottom bar point to pakersoft.com. The program list in the bar refreshes again.
+Phone: the language, theme and settings icons stay in the top bar next to the program name and no longer cover the content when scrolling.
