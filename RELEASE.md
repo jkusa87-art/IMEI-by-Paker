@@ -1,5 +1,5 @@
-## imei 1.2.9
+## imei 1.2.10
 
-Telefon: ikony języka, trybu i ustawień są na stałe w górnym pasku, na prawo od nazwy programu, i nie nachodzą na treść przy przewijaniu. Nagłówek zajmuje mniej miejsca, a przełącznik „Zapisuj historię” jest w jednym wierszu z opisem.
+Okno ustawień wygląda tak samo we wszystkich programach Paker: „System”, „Jasny”, „Ciemny”, a pod nimi „Język systemu” (domyślnie) i 14 języków z flagami. Napisy nie są ucinane.
 
-Phone: the language, theme and settings icons stay in the top bar next to the program name and no longer cover the content when scrolling.
+The settings window now looks the same in all Paker programs: “System”, “Light”, “Dark”, then “System language” (default) and 14 languages with flags. Labels are no longer cut off.

@@ -8,7 +8,7 @@ android {
         targetSdk 34
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // wersja z tagu wydania (np. v1.0.0 -> 1.0.0 / 10000)
-        versionName((project.findProperty('verName') ?: '1.2.9') as String)
+        versionName((project.findProperty('verName') ?: '1.2.10') as String)
         versionCode((project.findProperty('verCode') ?: '10206') as Integer)
     }
     // wspólny klucz rodziny Paker (alias „paker”), w GitHub Actions z sekretów
