@@ -32,6 +32,7 @@ input,select{background:var(--panel2);border:1px solid var(--line);border-radius
 input:focus,select:focus{outline:2px solid var(--acc2);outline-offset:0;border-color:transparent}
 .two{display:grid;grid-template-columns:1.15fr 1fr;gap:8px;margin-top:8px}
 .hint{color:var(--mut);font-size:12.5px;margin:8px 0 10px}
+#form{margin-bottom:12px}#form .hint:empty{display:none}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;white-space:nowrap}
 .btn:hover{border-color:var(--acc)}
@@ -132,3 +133,5 @@ input:focus,select:focus{outline:2px solid var(--acc2);outline-offset:0;border-c
 /* telefon: nazwa i ikony w jednym poziomie, nagłówek niższy; przełącznik historii w jednym wierszu z opisem */
 .histbox label.hint{display:flex;align-items:center;gap:8px;margin:2px 0 6px;padding:0 14px;cursor:pointer}.histbox label.hint input{width:18px;height:18px;flex:none;margin:0}
 @media (max-width:560px){header{padding:8px 10px;gap:8px;align-items:center}header .logo{width:36px;height:36px;flex:none}header h1{font-size:15px;line-height:1.18}header small{display:none}}
+
+.topics{margin-bottom:10px}.topics .btn{border-radius:99px}.topics .btn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1b0d00;font-weight:600}

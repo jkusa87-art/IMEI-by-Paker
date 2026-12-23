@@ -307,6 +307,15 @@
     }
   }
 
+  /* Co opisują inni właściciele: gotowe wyszukiwania na forach dla modelu i tematu (pierwszy zapis polski, drugi angielski) */
+  const TOPICS = { all: ['problem', 'problem'], start: ['nie włącza się', 'not turning on'], battery: ['bateria nie ładuje', 'battery not charging'], heat: ['przegrzewa się', 'overheating'], screen: ['ekran miga', 'screen flickering'], sound: ['brak dźwięku', 'no sound'], wifi: ['wifi zasięg problem', 'wifi signal problem'], slow: ['zacina się', 'slow freezing'] };
+  const FORUMS = { dell: ['Dell', 'dell.com/community'], lenovo: ['Lenovo', 'forums.lenovo.com'], hp: ['HP', 'h30434.www3.hp.com'], acer: ['Acer', 'community.acer.com'], asus: ['ASUS', 'zentalk.asus.com'], msi: ['MSI', 'forum-en.msi.com'], apple: ['Apple', 'discussions.apple.com'], samsung: ['Samsung', 'community.samsung.com'], google: ['Google', 'support.google.com/pixelphone'], motorola: ['Motorola', 'forums.lenovo.com'] };
+  function forumLinks(model, maker, topic) {
+    const e = encodeURIComponent, m = String(model || '').replace(/\s*\([^)]*\)/g, '').trim().slice(0, 80), t = Object.prototype.hasOwnProperty.call(TOPICS, topic) ? TOPICS[topic] : TOPICS.all; if (!m) return [];
+    const g = (s) => 'https://www.google.com/search?q=' + e(s), f = FORUMS[String(maker || '').toLowerCase().replace(/-mtm$/, '')];
+    return [['Elektroda', g('site:elektroda.pl ' + m + ' ' + t[0])], ['Reddit', 'https://www.reddit.com/search/?q=' + e(m + ' ' + t[1])]].concat(f ? [['Forum ' + f[0], g('site:' + f[1] + ' ' + m + ' ' + t[1])]] : [], [['YouTube', 'https://www.youtube.com/results?search_query=' + e(m + ' ' + t[1] + ' fix')], ['iFixit', 'https://www.ifixit.com/Search?query=' + e(m)], ['Google', g(m + ' ' + t[1] + ' forum')]]);
+  }
+
   /* Telefony i tablety: sterowniki USB oraz program producenta na komputer */
   function phoneDriverLinks(brand) {
     const b = String(brand || '').toLowerCase();
@@ -571,7 +580,7 @@
   return {
     maskId, tacRecord, externalUrl, containsIdentifier,
     luhnDigit, luhnOk, parseImei, RBI, parseSpecs, nice, samsungRegion, brandCountry,
-    guessVendor, decodeSerial, decodeApple, decodeHp, decodeDell, vendorLinks, driverLinks, phoneDriverLinks, VENDORS, isLenovoMtm, weekDate,
+    guessVendor, decodeSerial, decodeApple, decodeHp, decodeDell, vendorLinks, driverLinks, forumLinks, phoneDriverLinks, VENDORS, isLenovoMtm, weekDate,
     extractIds, scanCode, classifyCode,
     cleanWiki, findInfobox, infoboxSpecs, splitTop, titleMatches, SPEC_KEYS,
   };

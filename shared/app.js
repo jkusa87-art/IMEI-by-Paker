@@ -271,11 +271,23 @@
   };
   const kv = (rows) => '<table class="kv">' + rows.filter((r) => r && r[1] !== '' && r[1] != null).map((r) => `<tr><th>${esc(r[0])}</th><td>${r[2] ? r[1] : esc(r[1]).replace(/\n/g, '<br>')}</td></tr>`).join('') + '</table>';
   const sect = (title, body, id) => `<section class="blk"${id ? ` id="${id}"` : ''}><h3>${esc(title)}</h3>${body}</section>`;
+  /* problemy opisywane przez innych właścicieli tego modelu */
+  const TOPIC = [['all', 'Wszystkie'], ['start', 'Nie włącza się'], ['battery', 'Bateria i ładowanie'], ['heat', 'Przegrzewanie'], ['screen', 'Ekran'], ['sound', 'Dźwięk'], ['wifi', 'Wi-Fi i zasięg'], ['slow', 'Zacina się']];
+  function forumBox(model, maker) {
+    const el = document.createElement('div'); let topic = 'all';
+    const draw = () => {
+      el.innerHTML = sect(T('Problemy z tym modelem'), `<p class="note">${T('Zobacz, co piszą inni właściciele. Wybierz temat, a potem miejsce.')}</p><div class="row topics" role="group">${TOPIC.map(([k, n]) => `<button class="btn sm" data-topic="${k}" aria-pressed="${k === topic}">${T(n)}</button>`).join('')}</div><div class="row">${C.forumLinks(model, maker, topic).map((l) => linkBtn(l[0], l[1])).join('')}</div>`, 'forum');
+      wireLinks(el); for (const b of el.querySelectorAll('[data-topic]')) b.onclick = () => { topic = b.dataset.topic; draw(); };
+    };
+    draw(); return el;
+  }
+  /* numer trafia do producenta tego sprzętu, więc nie pytamy o zgodę drugi raz */
+  const maker = (u) => /^https:\/\/(www\.dell\.com|pcsupport\.lenovo\.com)\//.test(u);
   const linkBtn = (label, url, copyVal) => `<button class="btn sm ext" data-url="${esc(url)}"${copyVal ? ` data-copy="${esc(copyVal)}"` : ''}>${esc(label)} ↗</button>`;
   function wireLinks(root) {
     root.querySelectorAll('button.ext').forEach((b) => {
       b.onclick = async () => {
-        if (C.containsIdentifier(b.dataset.url, activeIdentifier) && !window.confirm(T('Ta strona otrzyma pełny numer urządzenia. Kontynuować?'))) return;
+        if (!maker(b.dataset.url) && C.containsIdentifier(b.dataset.url, activeIdentifier) && !window.confirm(T('Ta strona otrzyma pełny numer urządzenia. Kontynuować?'))) return;
         if (b.dataset.copy && await copy(b.dataset.copy)) toast(T('Numer skopiowany – wklej go na stronie producenta (Ctrl+V).'));
         openUrl(b.dataset.url);
       };
@@ -397,6 +409,7 @@
     const dl = C.phoneDriverLinks(brand || (t && t.brand) || '').map((l) => linkBtn(T(l.label), l.url, '')).join('');
     $('#links').innerHTML += sect(T('Sterowniki i oprogramowanie'), `<div class="row">${dl}</div><p class="note">${T('Przyciski otwierają oficjalne strony producentów, skąd pobierasz najnowsze sterowniki. Program niczego nie pobiera ani nie instaluje sam, więc nie dostaniesz przestarzałej ani podejrzanej wersji.')}</p>`);
     wireLinks($('#links'));
+    if (q) $('#links').prepend(forumBox(/^apple|^samsung/i.test(q) || !brand || q.toLowerCase().includes(brand.toLowerCase()) ? q : brand + ' ' + q, brand));
     if (p.ok && !p.test && !p.added) addHist({ t: 'phone', v: p.imei, n: name });
     if (name) {
       $('#wikiSec').innerHTML = sect(T('Opis i parametry'), '<div id="wiki"></div>');
@@ -446,6 +459,7 @@
       + sect(T('Co mówi numer'), kv(rows)) + warr + drv
       + sect(T('Opis i parametry'), q ? '<div id="wiki"></div>' : `<p class="mut">${T('Wpisz model w polu „Model”, aby zobaczyć zdjęcie, opis i parametry. Model znajdziesz na naklejce albo na stronie producenta po sprawdzeniu numeru.')}</p>`);
     wireLinks(res);
+    if (q && !C.containsIdentifier(q, sn)) res.append(forumBox((vName && !new RegExp('^' + vName.split(' ')[0], 'i').test(q) ? vName.split(' ')[0] + ' ' : '') + q, vendor));
     addHist({ t: 'pc', v: sn, n: [vName, model].filter(Boolean).join(' '), vendor: vendorSel.value, model });
     if (q) fillWiki((vName && !new RegExp('^' + vName.split(' ')[0], 'i').test(q) ? vName.split(' ')[0] + ' ' : '') + q, my, true);
   }
