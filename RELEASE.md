@@ -1,5 +1,5 @@
-## imei 1.2.10
+## Sprawdź IMEI i numer seryjny by Paker 1.2.11
 
-Okno ustawień wygląda tak samo we wszystkich programach Paker: „System”, „Jasny”, „Ciemny”, a pod nimi „Język systemu” (domyślnie) i 14 języków z flagami. Napisy nie są ucinane.
+**Dell i Lenovo: przyciski gwarancji i sterowników otwierają od razu stronę tego laptopa**, w Twoim języku. Numeru nie trzeba już wpisywać na stronie producenta. Przy pozostałych markach numer jest kopiowany do schowka.
 
-The settings window now looks the same in all Paker programs: “System”, “Light”, “Dark”, then “System language” (default) and 14 languages with flags. Labels are no longer cut off.
+**Dell and Lenovo: the warranty and driver buttons open the page of that exact laptop**, in your language, with no number to type. For other brands the number is copied to the clipboard.

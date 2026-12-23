@@ -247,17 +247,21 @@
     }
   }
 
-  /* Oficjalne strony producentów (numer kopiujemy do schowka, bo strony nie przyjmują go w adresie) */
-  function vendorLinks(vendor, sn, mtm) {
+  /* Oficjalne strony producentów. Dell i Lenovo przyjmują numer w adresie, więc otwiera się od razu strona tego laptopa;
+     przy pozostałych numer kopiujemy do schowka. */
+  const LOC = { pl: 'pl-pl', de: 'de-de', fr: 'fr-fr', es: 'es-es', it: 'it-it', nl: 'nl-nl' };
+  const dellUrl = (sn, page, lang) => 'https://www.dell.com/support/home/' + (LOC[lang] || 'en-us') + '/product-support/servicetag/' + encodeURIComponent(sn) + '/' + page;
+  const lenovoUrl = (sn, lang) => 'https://pcsupport.lenovo.com/' + (LOC[lang] ? LOC[lang].split('-').reverse().join('/') : 'us/en') + '/products/' + encodeURIComponent(sn);
+  function vendorLinks(vendor, sn, mtm, lang) {
     const e = encodeURIComponent;
     const L = [];
     switch (vendor) {
       case 'dell':
-        L.push({ k: 'warranty', url: 'https://www.dell.com/support/home/product-support/servicetag/' + e(sn) + '/overview', copy: false });
-        L.push({ k: 'config', url: 'https://www.dell.com/support/home/product-support/servicetag/' + e(sn) + '/overview', copy: false, same: true });
+        L.push({ k: 'warranty', url: dellUrl(sn, 'overview', lang), copy: false });
+        L.push({ k: 'config', url: dellUrl(sn, 'overview', lang), copy: false, same: true });
         break;
       case 'lenovo': case 'lenovo-mtm':
-        L.push({ k: 'warranty', url: 'https://pcsupport.lenovo.com/warranty-lookup', copy: true });
+        L.push({ k: 'warranty', url: lenovoUrl(sn, lang), copy: false });
         L.push({ k: 'psref', url: mtm ? 'https://psref.lenovo.com/Search?kw=' + e(mtm) : 'https://psref.lenovo.com/', copy: false });
         break;
       case 'hp':
@@ -282,14 +286,14 @@
   }
 
   /* Sterowniki: oficjalne strony pobierania (program sam niczego nie pobiera) */
-  function driverLinks(vendor, sn, mtm) {
+  function driverLinks(vendor, sn, mtm, lang) {
     const e = encodeURIComponent;
     const D = (label, url, copy) => ({ label, url, copy: !!copy });
     const dr = 'Sterowniki i BIOS';
     switch (vendor) {
-      case 'dell': return [D('Sterowniki dla Twojego numeru (Dell)', 'https://www.dell.com/support/home/product-support/servicetag/' + e(sn) + '/drivers', false)];
-      case 'lenovo': case 'lenovo-mtm': return [D(dr, 'https://pcsupport.lenovo.com/', true)];
-      case 'hp': return [D(dr, 'https://support.hp.com/drivers', true)];
+      case 'dell': return [D('Sterowniki dla Twojego numeru (Dell)', dellUrl(sn, 'drivers', lang), false)];
+      case 'lenovo': case 'lenovo-mtm': return [D(dr, lenovoUrl(sn, lang), false)];
+      case 'hp': return [D(dr, 'https://support.hp.com/us-en/drivers/laptops', true)];
       case 'asus': return [D(dr, 'https://www.asus.com/support/download-center/', false)];
       case 'acer': return [D(dr, 'https://www.acer.com/support/drivers-and-manuals', true)];
       case 'msi': return [D(dr, 'https://www.msi.com/support/download', false)];

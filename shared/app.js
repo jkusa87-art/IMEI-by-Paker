@@ -434,10 +434,10 @@
       if (dec.esc) rows.push(['Express Service Code', esc(dec.esc) + copyBtn(dec.esc.replace(/-/g, '')), true]);
       if (isMtm) rows.push([T('Typ maszyny (MTM)'), dec.mtm + ' <span class="mut">– ' + T('to numer modelu, nie seryjny; numer seryjny Lenovo ma zwykle 8 znaków (np. PF2ABCDE)') + '</span>', true]);
     }
-    const links = vendor ? C.vendorLinks(vendor, sn, isMtm ? dec.mtm : '') : [];
+    const links = vendor ? C.vendorLinks(vendor, sn, isMtm ? dec.mtm : '', LANG) : [];
     const LBL = { warranty: T('Sprawdź gwarancję'), config: T('Konfiguracja'), psref: T('Specyfikacja (PSREF)'), partsurfer: T('Części i konfiguracja (HP PartSurfer)'), everymac: T('Model po numerze (EveryMac)') };
     const lk = links.filter((l) => !l.same).map((l) => linkBtn(LBL[l.k] || l.k, l.url, l.copy ? sn : '')).join('');
-    const dls = vendor ? C.driverLinks(vendor, sn, isMtm ? dec.mtm : '').map((l) => linkBtn(T(l.label), l.url, l.copy ? sn : '')).join('') : '';
+    const dls = vendor ? C.driverLinks(vendor, sn, isMtm ? dec.mtm : '', LANG).map((l) => linkBtn(T(l.label), l.url, l.copy ? sn : '')).join('') : '';
     const drv = vendor ? sect(T('Sterowniki i oprogramowanie'), `<div class="row">${dls}</div><p class="note">${T('Przyciski otwierają oficjalne strony producentów, skąd pobierasz najnowsze sterowniki. Program niczego nie pobiera ani nie instaluje sam, więc nie dostaniesz przestarzałej ani podejrzanej wersji.')}</p>`) : '';
     const warr = sect(T('Gwarancja i pełna konfiguracja'), (lk ? `<div class="row">${lk}</div>` : `<p class="mut">${T('Wybierz producenta z listy, aby zobaczyć odnośniki.')}</p>`)
       + `<p class="note">${T('Gwarancję sprawdzasz na stronie producenta. Niektóre odnośniki przekazują numer po potwierdzeniu.')}</p>`);
