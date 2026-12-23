@@ -8,6 +8,7 @@ CODES = ["en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr",
 app = open(os.path.join(ROOT, 'shared', 'app.js'), encoding='utf-8').read()
 used = set(re.findall(r"T\('((?:[^'\\]|\\.)*)'", app))
 used |= {u for u in re.findall(r"'([^']+)'", app.split('const SPEC_LABEL = {')[1].split('};')[0]) if not re.fullmatch(r'[a-z_]+', u)}
+used |= {b for a, b in re.findall(r"\['(\w+)', '([^']+)'\]", app.split('const TOPIC = [')[1].split('];')[0])}
 missing = sorted(u for u in used if u not in S)
 bad = [k for k, v in S.items() if len(v) != 13]
 if missing or bad:
