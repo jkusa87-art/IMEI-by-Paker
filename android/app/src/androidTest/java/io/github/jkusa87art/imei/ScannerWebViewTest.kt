@@ -58,7 +58,7 @@ class ScannerWebViewTest {
         val rect = JSONArray(eval(scenario, "(() => { const r=document.getElementById('$id').getBoundingClientRect(); return [(r.x+r.width/2)*devicePixelRatio,(r.y+r.height/2)*devicePixelRatio]; })()"))
         val location = IntArray(2)
         scenario.onActivity { activity ->
-            (activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as WebView).getLocationOnScreen(location)
+            findWeb(activity.findViewById<ViewGroup>(android.R.id.content)).getLocationOnScreen(location)
         }
         val time = SystemClock.uptimeMillis()
         for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
