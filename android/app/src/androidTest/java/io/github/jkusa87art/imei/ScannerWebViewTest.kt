@@ -38,7 +38,7 @@ class ScannerWebViewTest {
         val done = CountDownLatch(1)
         var result = ""
         scenario.onActivity { activity ->
-            val web = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as WebView
+            val web = findWeb(activity.findViewById<ViewGroup>(android.R.id.content))
             web.evaluateJavascript(js) { value -> result = value ?: ""; done.countDown() }
         }
         assertTrue("JavaScript callback timed out", done.await(10, TimeUnit.SECONDS))
@@ -145,5 +145,12 @@ class ScannerWebViewTest {
                 assertEquals("true", eval(scenario,"!!document.querySelector('#res .empty') && localStorage.getItem('paker-imei-hist') === null"))
             }
         } finally { resolver.delete(uri, null, null) }
+    }
+
+    /** Strona jest w dodatkowej warstwie, która rysuje tło pod wycięciem aparatu. */
+    private fun findWeb(v: android.view.View): WebView {
+        if (v is WebView) return v
+        for (i in 0 until (v as android.view.ViewGroup).childCount) { val c = v.getChildAt(i); if (c is WebView) return c; if (c is android.view.ViewGroup) return findWeb(c) }
+        error("Brak WebView")
     }
 }
