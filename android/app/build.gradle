@@ -1,11 +1,11 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android {
     namespace 'io.github.jkusa87art.imei'
-    compileSdk 34
+    compileSdk 35
     defaultConfig {
         applicationId 'io.github.jkusa87art.imei'
         minSdk 24
-        targetSdk 34
+        targetSdk 35
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // wersja z tagu wydania (np. v1.0.0 -> 1.0.0 / 10000)
         versionName((project.findProperty('verName') ?: '1.2.15') as String)
