@@ -1,5 +1,5 @@
-## Sprawdź IMEI i numer seryjny by Paker 1.2.20
+## Sprawdź IMEI i numer seryjny by Paker 1.2.21
 
-Na telewizorze klawiatura ekranowa otwiera się dopiero po naciśnięciu OK na polu tekstowym, a zaznaczenie zaczyna się od treści, nie od górnej belki.
+Nowy przycisk „Jak to działa”: krótkie instrukcje na ekranach programu, do przeczytania albo obejrzenia (telefon po IMEI, numer ze zdjęcia, laptop po numerze seryjnym, sterowniki, zakup używanego telefonu).
 
-On a TV the on-screen keyboard opens only after pressing OK on a text field, and the selection starts with the content instead of the top bar.
+New “How it works” button: short guides on the app’s own screens, to read or watch (phone by IMEI, number from a photo, laptop by serial number, drivers, buying a used phone).

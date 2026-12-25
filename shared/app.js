@@ -35,6 +35,7 @@
   <nav class="tabsbar" role="tablist">
     <button class="mtab on" id="tabPhone" role="tab" aria-selected="true">📱 ${T('Telefon / tablet (IMEI)')}</button>
     <button class="mtab" id="tabPc" role="tab" aria-selected="false">💻 ${T('Komputer (numer seryjny)')}</button>
+    <button class="mtab" id="howTo" type="button">${T('Jak to działa')}</button>
   </nav>
   <main>
     <section class="card left">
@@ -859,7 +860,20 @@
   window.addEventListener('orientationchange', () => { if (scan && stream) { scan.previous = ''; scan.count = 0; } });
   window.addEventListener('keydown', e => { if (e.key === 'Escape' && camOff()) e.preventDefault(); });
   // Native Android Back/onStop: close camera and cancel OCR before navigating.
-  window.pakerStopScanner = camOff;
+  window.pakerStopScanner = () => { const g = $('.guide .ghead .btn'); if (g) { g.click(); return true; } return camOff(); };
+
+  /* ====================== instrukcja „Jak to działa” (wspólna: pakersoft.com/pomoc) ====================== */
+  $('#howTo').onclick = () => {
+    const title = T('Jak to działa');
+    if (!navigator.onLine) { toast(T('Do obejrzenia instrukcji potrzebny jest internet.')); return; }
+    const g = tab === 'pc' ? 2 : 0;
+    camOff();
+    const d = document.createElement('div'); d.className = 'guide'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', title);
+    d.innerHTML = `<div class="gbox"><div class="ghead"><h2>${title}</h2><button class="btn sm" aria-label="${T('Zamknij')}">✕</button></div><iframe title="${title}" src="https://pakersoft.com/pomoc/?app=imei&amp;embed=1&amp;g=${g}&amp;lang=${LANG}&amp;theme=${document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'}"></iframe></div>`;
+    const key = (e) => { if (e.key === 'Escape') close(); }, close = () => { d.remove(); document.removeEventListener('keydown', key); $('#howTo').focus(); };
+    document.addEventListener('keydown', key); d.onclick = (e) => { if (e.target === d || e.target.closest('.ghead .btn')) close(); };
+    document.body.appendChild(d); $('.ghead .btn', d).focus();
+  };
 
   /* start */
   setTab(tab);

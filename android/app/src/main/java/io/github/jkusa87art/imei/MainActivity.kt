@@ -85,6 +85,7 @@ class MainActivity : Activity() {
             // przejścia poza aplikację otwieramy w przeglądarce
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (local(request.url) && request.url.path?.startsWith("/assets/") == true) return false
+                if (!request.isForMainFrame && request.url.scheme == "https" && request.url.host == "pakersoft.com") return false // instrukcja w ramce
                 if (request.isForMainFrame) openExternal(request.url.toString())
                 return true
             }
