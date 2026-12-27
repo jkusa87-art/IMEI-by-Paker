@@ -37,6 +37,11 @@
           }
         },
         {
+          "name": "Restore pinned generated OCR and TAC assets (never refresh source versions)",
+          "shell": "pwsh",
+          "run": "$ErrorActionPreference='Stop'\n# These files are deliberately gitignored. The locked tool dependencies and pinned TAC commit are the source of truth.\nPush-Location tools\ntry {\n npm ci --ignore-scripts --no-audit --no-fund\n if($LASTEXITCODE -ne 0){throw 'Pinned OCR tool installation failed'}\n npm audit --json | Set-Content -Encoding UTF8 ../review-audit-ocr-tools.json\n if($LASTEXITCODE -ne 0){throw 'Pinned OCR tool dependency audit requires review'}\n} finally { Pop-Location }\nnode tools/fetch-libs.js\nif($LASTEXITCODE -ne 0){throw 'Pinned OCR asset generation failed'}\nnode tools/verify-ocr-assets.cjs shared\nif($LASTEXITCODE -ne 0){throw 'Pinned OCR model verification failed'}\n# build-tac.js downloads only a hard-coded Git commit and verifies the exact Git blob before writing.\nnode tools/build-tac.js\nif($LASTEXITCODE -ne 0){throw 'Pinned TAC source verification failed'}\nCopy-Item shared/tac/meta.json review-tac-meta.json\nGet-ChildItem shared/ocr -File | Get-FileHash -Algorithm SHA256 | Select-Object Path,Hash | ConvertTo-Json | Set-Content -Encoding UTF8 review-ocr-asset-hashes.json\npython -m pip install --disable-pip-version-check Pillow\nif($LASTEXITCODE -ne 0){throw 'Project artwork build dependency unavailable'}\npython -m pip show Pillow | Set-Content -Encoding UTF8 review-art-tool.txt\nbash ./sync.sh\nif($LASTEXITCODE -ne 0){throw 'Existing project synchronization failed'}\nnode tools/verify-ocr-assets.cjs desktop/app\nif($LASTEXITCODE -ne 0){throw 'Desktop bundled OCR verification failed'}"
+        },
+        {
           "name": "Run existing exact-source functional regressions",
           "shell": "pwsh",
           "run": "$ErrorActionPreference='Stop'\nnode tools/verify-ocr-assets.cjs shared\nif($LASTEXITCODE -ne 0){throw 'Existing OCR assets missing or invalid; do not silently refresh'}\nnode tests/test.js\nif($LASTEXITCODE -ne 0){throw 'IMEI tests failed'}\nnode --test tests/scanner.test.cjs tests/settings-sdk.test.cjs tests/settings-imei.test.cjs\nif($LASTEXITCODE -ne 0){throw 'Scanner/settings tests failed'}"
@@ -45,7 +50,7 @@
           "name": "Resolve pinned review dependencies and audit",
           "shell": "pwsh",
           "working-directory": "desktop",
-          "run": "$ErrorActionPreference='Stop'\nnpm install --package-lock-only --ignore-scripts --no-audit --no-fund\nif($LASTEXITCODE -ne 0){throw 'Dependency resolution failed'}\nnpm ci --no-audit --no-fund\nif($LASTEXITCODE -ne 0){throw 'Dependency installation failed'}\nif((node -p \"require('electron/package.json').version\") -ne '45.8.2'){throw 'Electron version mismatch'}\nnpm audit --omit=dev --json | Set-Content -Encoding UTF8 ../review-audit-production.json\n$prod=$LASTEXITCODE\nnpm audit --json | Set-Content -Encoding UTF8 ../review-audit-full.json\n$full=$LASTEXITCODE\nWrite-Host \"Audit exit: production=$prod full=$full\"\nCopy-Item package-lock.json ../review-package-lock.json\nif($prod -ne 0 -or $full -ne 0){throw 'Dependency audit requires review'}"
+          "run": "$ErrorActionPreference='Stop'\nnpm install --no-audit --no-fund\nif($LASTEXITCODE -ne 0){throw 'Dependency installation failed'}\nif((node -p \"require('electron/package.json').version\") -ne '45.8.2'){throw 'Electron version mismatch'}\nnpm audit --omit=dev --json | Set-Content -Encoding UTF8 ../review-audit-production.json\n$prod=$LASTEXITCODE\nnpm audit --json | Set-Content -Encoding UTF8 ../review-audit-full.json\n$full=$LASTEXITCODE\nWrite-Host \"Audit exit: production=$prod full=$full\"\nCopy-Item package-lock.json ../review-package-lock.json\nif($prod -ne 0 -or $full -ne 0){throw 'Dependency audit requires review'}"
         },
         {
           "name": "Build Windows layout without publication",
@@ -67,7 +72,7 @@
           "uses": "actions/upload-artifact@v4",
           "with": {
             "name": "store-preflight-review-evidence",
-            "path": "review-audit-*.json\nreview-package-lock.json\nreview-provenance.json",
+            "path": "review-audit-*.json\nreview-package-lock.json\nreview-provenance.json\nreview-tac-meta.json\nreview-ocr-asset-hashes.json\nreview-art-tool.txt",
             "if-no-files-found": "warn",
             "retention-days": 7
           }
