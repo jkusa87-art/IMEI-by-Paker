@@ -1,5 +1,5 @@
-## Sprawdź IMEI i numer seryjny by Paker 1.2.21
+## Sprawdź IMEI i numer seryjny by Paker 1.2.22
 
-Nowy przycisk „Jak to działa”: krótkie instrukcje na ekranach programu, do przeczytania albo obejrzenia (telefon po IMEI, numer ze zdjęcia, laptop po numerze seryjnym, sterowniki, zakup używanego telefonu).
+Gdy pojawi się nowa wersja, program zapyta: „Aktualizuj” albo „Pomiń”. Pominięta wersja już nie wraca, a o następnej program zapyta znowu.
 
-New “How it works” button: short guides on the app’s own screens, to read or watch (phone by IMEI, number from a photo, laptop by serial number, drivers, buying a used phone).
+When a new version is out, the program asks: “Update” or “Skip”. A skipped version does not come back, and the program asks again about the next one.
