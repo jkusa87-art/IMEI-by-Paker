@@ -25,6 +25,7 @@ Zawsze najnowsza wersja. Za darmo i bez konta.
 | System | Plik |
 |---|---|
 | **Windows 10 i 11** | [`IMEI-Windows.exe`](https://github.com/jkusa87-art/IMEI-by-Paker/releases/latest/download/IMEI-Windows.exe) |
+| **Windows 7, 8.1 i komputery 32-bitowe** (wersja testowa) | [`IMEI-Windows7.exe`](https://github.com/jkusa87-art/IMEI-by-Paker/releases/latest/download/IMEI-Windows7.exe) |
 | **Android** | [`IMEI-Android.apk`](https://github.com/jkusa87-art/IMEI-by-Paker/releases/latest/download/IMEI-Android.apk) |
 | **Linux** | [`IMEI-Linux.AppImage`](https://github.com/jkusa87-art/IMEI-by-Paker/releases/latest/download/IMEI-Linux.AppImage) |
 

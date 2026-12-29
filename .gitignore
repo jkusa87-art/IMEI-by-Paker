@@ -25,3 +25,4 @@ android/local.properties
 __pycache__/
 shared/THIRD-PARTY-NOTICES.txt
 /desktop/installer/uninstall-files.nsh
+desktop/dist-win7/

@@ -33,16 +33,25 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {
-    protocol.handle('paker', (req) => {
+    // plik programu dla adresu paker://app/… albo numer błędu
+    const find = (url, method) => {
       try {
-        if (!local(req.url) || !['GET', 'HEAD'].includes(req.method)) return new Response('', { status: 403 });
-        const rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, '');
-        if (/[\\:\0]/.test(rel) || rel.split('/').some(x => x === '..' || x === '.')) return new Response('', { status: 403 });
+        if (!local(url) || !['GET', 'HEAD'].includes(method)) return 403;
+        const rel = decodeURIComponent(new URL(url).pathname).replace(/^\/+/, '');
+        if (/[\\:\0]/.test(rel) || rel.split('/').some(x => x === '..' || x === '.')) return 403;
         const file = path.resolve(APP, rel || 'index.html');
         const relative = path.relative(APP, file);
-        if (!relative || relative.startsWith('..' + path.sep) || relative === '..' || path.isAbsolute(relative)) return new Response('', { status: 403 });
-        return net.fetch(pathToFileURL(file).toString());
-      } catch { return new Response('', { status: 400 }); }
+        if (!relative || relative.startsWith('..' + path.sep) || relative === '..' || path.isAbsolute(relative)) return 403;
+        return file;
+      } catch { return 400; }
+    };
+    if (protocol.handle) protocol.handle('paker', (req) => {
+      const f = find(req.url, req.method);
+      return typeof f === 'number' ? new Response('', { status: f }) : net.fetch(pathToFileURL(f).toString());
+    });
+    else protocol.registerFileProtocol('paker', (req, cb) => { // Electron 22 w wydaniu dla starszych Windows
+      const f = find(req.url, req.method);
+      cb(typeof f === 'number' ? { error: -10 } : { path: f });
     });
     const allowed = (wc, permission, origin, details) => {
       if (!wc || !local(wc.getURL()) || !local(origin) || details?.isMainFrame === false) return false;
