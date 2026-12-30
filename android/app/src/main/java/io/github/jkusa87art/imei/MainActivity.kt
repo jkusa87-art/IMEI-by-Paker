@@ -13,6 +13,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.webkit.JsResult
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
@@ -36,10 +37,14 @@ class MainActivity : Activity() {
     private var texts: Context? = null
     private var pendingPerm: PermissionRequest? = null
     private var fileCb: ValueCallback<Array<Uri>>? = null
+    private var shot: File? = null
 
     private companion object {
         const val REQ_CAM = 11
         const val REQ_FILE = 12
+        const val REQ_SHOT = 13
+        const val REQ_SHOT_PERM = 14
+        const val PHOTO_DIR = "shared-part-photos"
         const val HOST = "appassets.androidplatform.net"
 
     }
@@ -135,6 +140,12 @@ class MainActivity : Activity() {
                     return true
                 }
                 fileCb = callback
+                // Pole z atrybutem capture (zakładka „Część”): zdjęcie robi aplikacja aparatu, w pełnej rozdzielczości.
+                if (params.isCaptureEnabled) {
+                    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) takePhoto()
+                    else requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_SHOT_PERM)
+                    return true
+                }
                 return try {
                     // The WebView capture attribute previously forced a camera picker
                     // on touch devices; always allow a real gallery/document selection.
@@ -158,6 +169,39 @@ class MainActivity : Activity() {
         if (savedInstanceState == null) web.loadUrl("https://$HOST/assets/index.html") else web.restoreState(savedInstanceState)
     }
 
+    private fun answerFile(uri: Uri?) {
+        fileCb?.onReceiveValue(uri?.let { arrayOf(it) })
+        fileCb = null
+    }
+
+    /** Prywatny plik w pamięci podręcznej; stare zdjęcia są usuwane przy następnym. */
+    private fun photoFile(prefix: String): File {
+        val dir = File(cacheDir, PHOTO_DIR).apply { mkdirs() }
+        dir.listFiles()?.sortedByDescending { it.lastModified() }.orEmpty().forEachIndexed { index, f ->
+            if (index >= 9 || System.currentTimeMillis() - f.lastModified() > 86400000L) f.delete()
+        }
+        return File.createTempFile(prefix, ".jpg", dir)
+    }
+    private fun photoUri(f: File): Uri = FileProvider.getUriForFile(this, "$packageName.partphotos", f)
+
+    @Suppress("DEPRECATION")
+    private fun takePhoto() {
+        try {
+            val f = photoFile("paker-shot-")
+            shot = f
+            val uri = photoUri(f)
+            startActivityForResult(Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                clipData = ClipData.newRawUri("Paker part", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }, REQ_SHOT)
+        } catch (_: Exception) {
+            shot?.delete(); shot = null
+            answerFile(null)
+            toast(tr(R.string.no_app))
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         web.saveState(outState)
@@ -174,6 +218,10 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_SHOT_PERM && fileCb != null) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) takePhoto()
+            else { answerFile(null); toast(tr(R.string.no_camera)) }
+        }
         if (requestCode == REQ_CAM) {
             val r = pendingPerm
             pendingPerm = null
@@ -191,6 +239,11 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_SHOT) {
+            val f = shot
+            shot = null
+            answerFile(if (resultCode == RESULT_OK && f != null && f.length() > 0) photoUri(f) else { f?.delete(); null })
+        }
         if (requestCode == REQ_FILE) {
             val selected = if (resultCode == RESULT_OK) {
                 data?.data ?: data?.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.uri
@@ -207,7 +260,8 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
-        if (::web.isInitialized) web.evaluateJavascript("window.pakerStopScanner && window.pakerStopScanner()", null)
+        // Tylko kamera. Odczyt zdjęcia ma trwać dalej, gdy ktoś na chwilę przejdzie do innej aplikacji.
+        if (::web.isInitialized) web.evaluateJavascript("window.pakerPause && window.pakerPause()", null)
         super.onStop()
     }
 
@@ -246,23 +300,19 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun openUrl(url: String) = openExternal(url)
 
-        // Explicit user share only; no web upload, no broad storage permission.
+        @JavascriptInterface fun hasCamera(): Boolean = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+
+        /** Zdjęcie części prosto do Google Lens – tylko po naciśnięciu przycisku. Bez Lens: systemowy wybór aplikacji. */
         @JavascriptInterface
-        fun sharePartPhoto(data: String): Boolean {
+        fun openLens(data: String): Boolean {
             val prefix = "data:image/jpeg;base64,"
-            if (!data.startsWith(prefix) || data.length > 4_000_000) return false
+            if (!data.startsWith(prefix) || data.length > 6_000_000) return false
             val bytes = try { Base64.decode(data.substring(prefix.length), Base64.DEFAULT) } catch (_: IllegalArgumentException) { return false }
             if (bytes.size < 4 || bytes[0] != 0xff.toByte() || bytes[1] != 0xd8.toByte()) return false
             return try {
-                val dir = File(cacheDir, "shared-part-photos").apply { mkdirs() }
-                // Cache is private; limit lifetime and count without deleting the just-created share.
-                val old = dir.listFiles()?.sortedByDescending { it.lastModified() }.orEmpty()
-                old.forEachIndexed { index, f ->
-                    if (index >= 9 || System.currentTimeMillis() - f.lastModified() > 86400000L) f.delete()
-                }
-                val photo = File.createTempFile("paker-part-", ".jpg", dir)
+                val photo = photoFile("paker-part-")
                 photo.writeBytes(bytes)
-                val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.partphotos", photo)
+                val uri = photoUri(photo)
                 runOnUiThread {
                     try {
                         if (!local(Uri.parse(web.url ?: ""))) return@runOnUiThread
@@ -271,6 +321,12 @@ class MainActivity : Activity() {
                             putExtra(Intent.EXTRA_STREAM, uri)
                             clipData = ClipData.newRawUri("Paker part", uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        val lens = packageManager.queryIntentActivities(send, 0).map { it.activityInfo }
+                            .filter { it.packageName == "com.google.ar.lens" || it.packageName == "com.google.android.googlequicksearchbox" }
+                            .sortedByDescending { it.name.contains("lens", true) || it.packageName == "com.google.ar.lens" }
+                        for (a in lens) {
+                            try { startActivity(Intent(send).setClassName(a.packageName, a.name)); return@runOnUiThread } catch (_: Exception) { }
                         }
                         startActivity(Intent.createChooser(send, null))
                     } catch (_: Exception) { toast(tr(R.string.no_app)) }

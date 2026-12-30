@@ -101,6 +101,9 @@ Po sprawdzeniu telefonu, tabletu lub komputera program pokazuje przyciski do ofi
 ## Ze zdjęcia
 Zdjęcie naklejki, pudełka albo ekranu `*#06#` (aparat, plik, przeciągnięcie, Ctrl+V) – program szuka **kodów kreskowych** (ZXing / BarcodeDetector) i **czyta tekst** (Tesseract.js, działa lokalnie). Znajduje IMEI 1 i 2 (sprawdza sumę kontrolną), S/N, MTM, P/N i model. Kamera na żywo sama łapie kod kreskowy.
 
+## Co to za część?
+Zakładka **Część**: sfotografuj baterię, matrycę laptopa albo płytkę z oznaczeniem. Program odczytuje kod na urządzeniu, także z obróconego zdjęcia, i podaje, co to jest i do czego pasuje. Kody baterii pochodzą z danych sklepów z częściami (`shared/parts-data.js`), nazwy modeli z bazy TAC. Gdy kodu nie widać, przycisk przekazuje zdjęcie do Google Lens. Przed zakupem porównaj kod i złącze.
+
 ## Prywatność
 Analiza jest lokalna; odnośniki, które przekazują pełny numer, wymagają potwierdzenia. Do Wikipedii trafia nazwa modelu. Historia jest opcjonalna i maskowana na ekranie. Szczegóły: `PRIVACY.md`.
 

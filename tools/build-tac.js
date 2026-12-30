@@ -62,6 +62,18 @@ function build(text) {
   for (const shard of Object.values(shards)) for (const value of Object.values(shard)) if (Array.isArray(value)) value.sort();
   return { shards, count, ambiguous, skipped };
 }
+/* Oznaczenie modelu -> nazwa (do rozpoznawania części po napisie). Tylko marki, których części trafiają do serwisu. */
+const BRANDS = /^(samsung|xiaomi|redmi|poco|huawei|honor|oppo|realme|oneplus|vivo|iqoo|motorola|apple|google|sony|nokia|hmd|lg|nothing)$/i;
+function modelIndex(shards) {
+  const C = require('../shared/core.js'), all = new Map();
+  for (const shard of Object.values(shards)) for (const value of Object.values(shard)) for (const v of [].concat(value)) {
+    const i = v.indexOf('|'), s = C.parseSpecs(v.slice(0, i), v.slice(i + 1)), code = s.code.toUpperCase().split('/')[0];
+    if (!BRANDS.test(s.brand) || !/^(?=.*[A-Z])(?=.*\d)[A-Z0-9-]{5,16}$/.test(code) || s.name.toUpperCase().includes(code)) continue;
+    if (!all.has(code)) all.set(code, new Map());
+    const names = all.get(code); names.set(s.name, (names.get(s.name) || 0) + 1);
+  }
+  return Object.fromEntries([...all].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([c, n]) => [c, [...n].sort((a, b) => b[1] - a[1])[0][0]]));
+}
 function gitBlobHash(bytes) {
   return crypto.createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
 }
@@ -77,6 +89,7 @@ async function main() {
   const tmp = fs.mkdtempSync(path.join(path.dirname(OUT), '.tac-'));
   try {
     for (const k of prefixes) fs.writeFileSync(path.join(tmp, k + '.json'), JSON.stringify({ sha256, records: data.shards[k] }));
+    fs.writeFileSync(path.join(tmp, 'models.json'), JSON.stringify(modelIndex(data.shards)));
     fs.writeFileSync(path.join(tmp, 'meta.json'), JSON.stringify({
       format: 2, count: data.count, ambiguous: data.ambiguous, skipped: data.skipped, shards: prefixes.length, prefixes,
       built: new Date().toISOString().slice(0,10), source: local ? 'local CSV' : SOURCE.repo, sourceDate: local ? null : SOURCE.date,
@@ -90,4 +103,4 @@ async function main() {
   console.log('TAC:', data.count, 'entries,', data.ambiguous, 'ambiguous,', prefixes.length, 'shards');
 }
 if (require.main === module) main().catch(e => { console.error(e.message); process.exitCode = 1; });
-module.exports = { build, parseCsv, gitBlobHash, SOURCE };
+module.exports = { build, modelIndex, parseCsv, gitBlobHash, SOURCE };

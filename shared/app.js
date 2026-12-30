@@ -30,13 +30,13 @@
   $('#app').innerHTML = `
   <header>
     <img class="logo" src="icon.png" alt="">
-    <div class="ttl"><h1>${esc(NAME)}</h1><small>${T('telefon i tablet po IMEI, laptop po numerze seryjnym, sterowniki')}</small></div>
+    <div class="ttl"><h1>${esc(NAME)}</h1><small>${T('telefon, komputer i część ze zdjęcia')}</small></div>
   </header>
   <nav class="tabsbar" role="tablist">
-    <button class="mtab on" id="tabPhone" role="tab" aria-selected="true">📱 ${T('Telefon / tablet (IMEI)')}</button>
-    <button class="mtab" id="tabPc" role="tab" aria-selected="false">💻 ${T('Komputer (numer seryjny)')}</button>
-    <button class="mtab" id="tabParts" role="tab" aria-selected="false">🔎 ${T('Identyfikacja ze zdjęcia')}</button>
-    <button class="mtab" id="howTo" type="button">${T('Jak to działa')}</button>
+    <button class="mtab on" id="tabPhone" role="tab" aria-selected="true" title="${T('Telefon / tablet (IMEI)')}"><span class="ti" aria-hidden="true">📱</span>${T('Telefon')}</button>
+    <button class="mtab" id="tabPc" role="tab" aria-selected="false" title="${T('Komputer (numer seryjny)')}"><span class="ti" aria-hidden="true">💻</span>${T('Komputer')}</button>
+    <button class="mtab" id="tabParts" role="tab" aria-selected="false" title="${T('Identyfikacja ze zdjęcia')}"><span class="ti" aria-hidden="true">🔎</span>${T('Część')}</button>
+    <button class="mtab" id="howTo" type="button"><span class="ti" aria-hidden="true">❔</span>${T('Pomoc')}</button>
   </nav>
   <main id="numberMain">
     <section class="card left">
@@ -55,17 +55,18 @@
           </div>
           <p class="hint" id="hint"></p>
         </form>
-        <div class="row">
-          <button class="btn" id="btnPhoto">📷 ${T('Zdjęcie')}</button>
-          <button class="btn" id="btnCam">🎥 ${T('Kamera')}</button>
-          <button class="btn" id="btnPaste">📋 ${T('Wklej')}</button>
+        <div class="bigrow three">
+          <button class="btn big" id="btnCam"><span aria-hidden="true">📷</span>${T('Skanuj')}</button>
+          <button class="btn big" id="btnPhoto"><span aria-hidden="true">🖼️</span>${T('Z galerii')}</button>
+          <button class="btn big" id="btnPaste"><span aria-hidden="true">📋</span>${T('Wklej')}</button>
           <input type="file" id="file" accept="image/*" hidden>
         </div>
         <div class="vwrap" id="vwrap" hidden>
           <video id="vid" playsinline muted></video><div class="aim"></div>
           <div class="vbar"><button class="btn pri" id="btnShot">${T('Zrób zdjęcie')}</button><button class="btn" id="btnCamOff">${T('Wyłącz kamerę')}</button></div>
         </div>
-        <div class="drop" id="drop">${T('Zrób zdjęcie naklejki, pudełka lub ekranu z numerem – program sam go odczyta. Możesz też przeciągnąć tu zdjęcie albo wkleić je (Ctrl+V).')}</div>
+        <p class="hint center onlytouch">${T('Wystarczy zdjęcie naklejki, pudełka lub ekranu z numerem.')}</p>
+        <div class="drop notouch" id="drop">${T('Zrób zdjęcie naklejki, pudełka lub ekranu z numerem – program sam go odczyta. Możesz też przeciągnąć tu zdjęcie albo wkleić je (Ctrl+V).')}</div>
         <div id="ocr" hidden>
           <div class="ocrrow"><img id="ocrImg" alt="" hidden><div class="grow"><div id="ocrMsg" role="status" aria-live="polite"></div><div class="prog" role="progressbar" aria-label="OCR" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="ocrBar"></i></div></div></div>
           <div class="cands" id="cands"></div>
@@ -95,6 +96,7 @@
 
   function emptyState() {
     if (window.PakerIconMotion) window.PakerIconMotion.stopAll();
+    $('#numberMain').classList.remove('hasres');
     $('#res').innerHTML = `<div class="empty"><img class="hero-ico" src="icon.png" data-anim="icon-anim.webp" alt=""><p>${tab === 'phone' ? T('Wpisz numer IMEI albo zrób zdjęcie naklejki – tu pojawi się model, zdjęcie, parametry i system telefonu.') : T('Wpisz numer seryjny albo zrób zdjęcie naklejki – tu pojawi się producent, data produkcji, gwarancja i parametry.')}</p></div>`;
     if (window.PakerIconMotion) window.PakerIconMotion.attach($('#res'));
   }
@@ -476,8 +478,9 @@
   function check() {
     const v = $('#num').value.trim();
     if (!v) { $('#num').focus(); return; }
+    $('#numberMain').classList.add('hasres');
     if (tab === 'phone') checkPhone(v); else checkPc(v);
-    if (matchMedia('(max-width: 860px)').matches) setTimeout(() => $('.right').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    if (matchMedia('(max-width: 860px)').matches) setTimeout(() => $('#numberMain .right').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   }
   $('#form').onsubmit = (e) => { e.preventDefault(); check(); };
   vendorSel.onchange = () => { if ($('#num').value.trim()) check(); };
@@ -871,6 +874,9 @@
   // Native Android Back/onStop: close camera and cancel OCR before navigating.
   window.pakerStopScanner = () => { const g = $('.guide .ghead .btn'); if (g) { g.click(); return true; } return (partsUI && tab === 'parts' && partsUI.stop()) || camOff(); };
 
+  // Android onStop: wyłączamy tylko kamerę. Odczyt gotowego zdjęcia trwa dalej i wynik czeka po powrocie.
+  window.pakerPause = () => { if (partsUI) partsUI.pause(); if (stream || opening) camOff(); };
+
   /* ====================== instrukcja „Jak to działa” (wspólna: pakersoft.com/pomoc) ====================== */
   $('#howTo').onclick = () => {
     const title = T('Jak to działa');
@@ -885,7 +891,7 @@
   };
 
   /* start */
-  partsUI = window.PakerPartsUI({T, esc, openUrl, getJSON, toCanvas, findCodes, preprocess, enhance, clone});
+  partsUI = window.PakerPartsUI({T, esc, openUrl, getJSON, toCanvas, findCodes, enhance, clone, toast, copy});
   setTab(tab);
   const qs = new URLSearchParams(location.search);
   if (qs.has('imei') || qs.has('sn')) { try { history.replaceState(null, '', location.pathname + location.hash); } catch {} }

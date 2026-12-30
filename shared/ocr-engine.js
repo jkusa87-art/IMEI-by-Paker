@@ -4,6 +4,7 @@
  * No image, extracted text or identifier is ever sent over HTTP. */
 (function (root) {
   'use strict';
+  const simd = () => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch (_) { return false; } };
   class LocalOCR {
     constructor(progress) {
       this.progress = progress || (() => {});
@@ -12,7 +13,8 @@
       this.seq = 0;
       this.ready = false;
     }
-    close() {
+    close() { this.closed = true; this.drop(); }
+    drop() {
       if (this.worker) this.worker.terminate();
       this.worker = null;
       this.ready = false;
@@ -20,7 +22,7 @@
       this.pending = null;
       if (p) { clearTimeout(p.timer); p.reject(new Error('OCR stopped')); }
     }
-    fail() { this.close(); }
+    fail() { this.drop(); }
     request(action, payload, timeout = 30000) {
       if (!this.worker || this.pending) return Promise.reject(new Error('OCR unavailable'));
       const jobId = String(++this.seq);
@@ -31,8 +33,16 @@
         catch (_) { this.fail(); }
       });
     }
+    /* SIMD jest kilka razy szybszy; gdy go nie ma albo się nie uruchomi, zostaje zwykła wersja. */
     async init() {
       if (this.ready) return;
+      if (simd() && !LocalOCR.plain) {
+        try { return await this.start('tesseract-core-simd-lstm.wasm.js'); }
+        catch (e) { if (this.closed) throw e; LocalOCR.plain = true; }
+      }
+      return this.start('tesseract-core-lstm.wasm.js');
+    }
+    async start(core) {
       const local = (part) => new URL('ocr/' + part, document.baseURI).href;
       const worker = new Worker(local('worker.min.js'));
       this.worker = worker;
@@ -47,16 +57,15 @@
       };
       worker.onerror = worker.onmessageerror = () => { if (worker === this.worker) this.fail(); };
       try {
-        // Use the standalone, non-SIMD LSTM WASM JS bundle on every WebView;
-        // no CDN fallback or separate binary/MIME guess is required.
-        await this.request('load', { options: { lstmOnly: true, corePath: local('tesseract-core-lstm.wasm.js'), logging: false } });
+        // Standalone WASM JS bundle: no CDN fallback or separate binary/MIME guess.
+        await this.request('load', { options: { lstmOnly: true, corePath: local(core), logging: false } });
         await this.request('loadLanguage', { langs: 'eng', options: { langPath: local(''), cacheMethod: 'none', gzip: false, lstmOnly: true } });
         await this.request('initialize', { langs: 'eng', oem: 1 });
         await this.request('setParameters', { params: { tessedit_pageseg_mode: '11', preserve_interword_spaces: '1' } });
         this.ready = true;
-      } catch (e) { this.close(); throw e; }
+      } catch (e) { this.drop(); throw e; }
     }
-    async recognize(canvas) {
+    async recognize(canvas, words, timeout) {
       const workerBefore = this.worker;
       const blob = await new Promise((resolve, reject) => {
         canvas.toBlob(b => b ? resolve(b) : reject(new Error('Image encoding failed')), 'image/png');
@@ -66,7 +75,7 @@
         reader.onerror = reject; reader.readAsArrayBuffer(blob);
       }));
       if (!this.ready || this.worker !== workerBefore) throw new Error('OCR stopped');
-      return this.request('recognize', { image: bytes, options: {}, output: { text: true, blocks: false, hocr: false, tsv: false } });
+      return this.request('recognize', { image: bytes, options: {}, output: { text: true, blocks: false, hocr: false, tsv: !!words } }, timeout);
     }
   }
   root.PakerLocalOCR = LocalOCR;

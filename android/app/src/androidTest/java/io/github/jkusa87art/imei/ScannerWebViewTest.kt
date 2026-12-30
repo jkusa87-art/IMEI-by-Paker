@@ -147,6 +147,48 @@ class ScannerWebViewTest {
         } finally { resolver.delete(uri, null, null) }
     }
 
+    /** Zakładka „Część”: obrócony napis z prawdziwego content URI, a w trakcie odczytu wyjście z programu i powrót. */
+    @Test fun rotatedPartSurvivesLeavingApp() {
+        val resolver = instrumentation.targetContext.contentResolver
+        val uri = requireNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "synthetic-battery.png")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }))
+        try {
+            val bitmap = Bitmap.createBitmap(1500, 1500, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.rgb(40, 41, 45))
+            canvas.rotate(97f, 750f, 750f)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(210, 210, 212); typeface = Typeface.SANS_SERIF }
+            for ((i, line) in listOf("Rechargeable Li-ion Polymer Battery", "Model: BN59", "Rated Capacity: 4900mAh", "CAUTION: Do not open battery").withIndex()) {
+                paint.textSize = if (i == 1) 90f else 52f
+                canvas.drawText(line, 280f, 560f + i * 130f, paint)
+            }
+            resolver.openOutputStream(uri)!!.use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            bitmap.recycle()
+            resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                waitFor(scenario, "!!window.PakerPartsOCR && !!document.getElementById('tabParts')")
+                eval(scenario, "document.getElementById('tabParts').click(); true")
+                val filter = IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); addDataType("image/*") }
+                val monitor = instrumentation.addMonitor(filter, Instrumentation.ActivityResult(Activity.RESULT_OK,
+                    Intent().setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)), true)
+                try {
+                    tap(scenario, "partPhoto")
+                    waitFor(scenario, "!document.getElementById('partWork').hidden")
+                } finally { instrumentation.removeMonitor(monitor) }
+                scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+                Thread.sleep(1500)
+                scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+                waitFor(scenario, "document.getElementById('partWork').hidden", 240_000L)
+                val result = eval(scenario, "document.getElementById('partResults').textContent")
+                assertTrue(result, result.contains("BN59") && result.contains("Redmi Note 10"))
+            }
+        } finally { resolver.delete(uri, null, null) }
+    }
+
     /** Strona jest w dodatkowej warstwie, która rysuje tło pod wycięciem aparatu. */
     private fun findWeb(v: android.view.View): WebView {
         if (v is WebView) return v

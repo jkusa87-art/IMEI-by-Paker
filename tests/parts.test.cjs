@@ -1,28 +1,55 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
-const P=require('../shared/parts-core.js');
+const P=require('../shared/parts-core.js'), D=require('../shared/parts-data.js');
+const MODELS={'SM-A525F':'Samsung Galaxy A52 4G','SM-A415F':'Samsung Galaxy A41','M2101K7AG':'Xiaomi Redmi Note 10'};
+const first=(t,sure)=>P.identify(t,MODELS,sure).hits[0];
 test('recognizes service markings but does not propose explicitly private identifiers',()=>{
   const text='P/N: GH96-12345A\nSM-A525F_SUB\nREV 0.3\nS/N: TEST12345\nIMEI: 001234567890128\nhttps://example.test/QR1234\n123456789012345';
   assert.deepEqual(P.markings(text),['GH96-12345A','SM-A525F_SUB']);
   for(const s of ['IMEI: 00 123456 789012 8','00 123456 789012 8','S/N: TEST12345','https://example.test','MAC: 12:34:56:78:90:AA']) {
-    assert.equal(P.safeQuery(s),null,s);assert.deepEqual(P.shopLinks('charging',s),[]);
+    assert.equal(P.safeQuery(s),null,s);assert.deepEqual(P.shopLinks('charging',s),[]);assert.equal(P.searchText('all',s),'');
   }
   assert.equal(P.safeQuery('GH96-12345A'),'GH96-12345A');
-  assert.equal(P.safeQuery('Samsung Galaxy A52'),'Samsung Galaxy A52');
-  assert.deepEqual(P.queryPlan('charging',''),['mobile phone charging port daughterboard']);
-  assert.deepEqual(P.queryPlan('charging','A525F'),['A525F mobile phone charging port daughterboard','A525F']);
+  assert.equal(first('S/N: BN59 5000mAh'),undefined);
+});
+test('battery codes: exact, split, look-alike characters and unknown',()=>{
+  let h=first('Li-ion Polymer 5000mAh\nModel: BN59');
+  assert.equal(h.code,'BN59');assert.ok(h.exact);assert.deepEqual(h.models,['Redmi Note 10','Redmi Note 10S']);
+  assert.equal(first('Li-ion\nBN 59').code,'BN59');
+  h=first('Li-ion\nBNSA');assert.equal(h.code,'BN5A');assert.equal(h.exact,false);assert.equal(h.read,'BNSA');
+  h=first('Li-ion\nBM9Z');assert.equal(h.code,'BM9Z');assert.equal(h.brand,'Xiaomi');assert.deepEqual(h.models,[]);
+  assert.equal(first('BN59'),undefined,'a four-character code needs battery context');
+  assert.equal(first('Li-ion\nBN59','').exact,false,'one low-confidence reading is not certain');
+  assert.equal(first('Li-ion\nBN59','BN59').exact,true);
+  assert.equal(first('Li-ion\nBN59\nBN59','').exact,true);
+});
+test('Samsung batteries carry the phone model; shared packs come from the table',()=>{
+  let h=first('EB-BA415ABY 3500mAh');assert.equal(h.label,'EB-BA415ABY');assert.deepEqual(h.models,['Samsung Galaxy A41']);
+  h=first('EB-BG781ABY Li-ion');assert.ok(h.models.includes('Galaxy A52'));assert.ok(h.models.includes('Galaxy S20 FE'));
+});
+test('model numbers, laptop panels and boards',()=>{
+  assert.deepEqual(first('SUB_A525F_REV0.2').models,['Samsung Galaxy A52 4G']);
+  assert.deepEqual(first('M2101K7AG').models,['Xiaomi Redmi Note 10']);
+  const p=first('BOE\nNV156FHM-N48');assert.equal(p.type,'panel');assert.equal(p.size,'15.6″');
+  assert.equal(first('NM-A311 Rev 1.0').type,'laptopBoard');
+  assert.equal(first('GH96-12345A').type,'part');
+  assert.equal(first('Hello world 2026'),undefined);
+});
+test('capacity and voltage only when read twice',()=>{
+  assert.equal(P.facts('4500mAh').mah,'');
+  assert.deepEqual(P.facts('5000mAh 3.87V 4.45V\n5000 mAh 3.87 V 4.45V 4900mAh'),{battery:true,mah:'5000 mAh',volt:'3.87 V'});
+});
+test('battery table is well formed',()=>{
+  assert.ok(D.batteries.size>250);
+  for(const [code,b] of D.batteries){assert.match(code,/^[A-Z0-9-]{4,14}$/,code);assert.ok(b.models.length&&b.models.every(m=>m&&m.length<40),code);}
 });
 test('exactly three scoped shop searches and safe URL encoding',()=>{
   const links=P.shopLinks('charging','SM-A525F & USB');
   assert.deepEqual(links.map(s=>s.host),['gsmok.pl','parts-store.pl','gsm-club.pl']);
   for(const s of links){const u=new URL(s.url);assert.equal(u.hostname,'www.google.com');assert.ok(u.searchParams.get('q').startsWith('site:'+s.host+' '));assert.match(u.searchParams.get('q'),/SM-A525F & USB/);}
   assert.deepEqual(P.shopLinks('charging',''),[]);
-});
-test('licensed Wikimedia raster thumbnails only, safe host and attribution',()=>{
-  const row=(over={})=>({title:'File:TEST phone.png',imageinfo:[{mime:'image/png',thumburl:'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a0/Test.png/360px-Test.png',extmetadata:{LicenseShortName:{value:'CC BY-SA 4.0'},Artist:{value:'Author'}},...over}]});
-  const payload={query:{pages:[row(),row({thumburl:'https://evil.example/x'}),row({mime:'image/svg+xml'}),row({extmetadata:{LicenseShortName:{value:'CC BY-NC 4.0'}}})]}};
-  const items=P.candidates(payload);assert.equal(items.length,1);assert.equal(items[0].title,'TEST phone');assert.ok(items[0].source.startsWith('https://commons.wikimedia.org/wiki/'));
+  assert.equal(P.searchText('battery','BN59'),'BN59 bateria');
 });
 function board(kind, rotation=0,size=96){
   const n=size, a=new Uint8ClampedArray(n*n*4);
