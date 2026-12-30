@@ -26,7 +26,7 @@
     if (q.length > 100 || /[\x00-\x1f<>@]|https?:|\b(?:imei\d*|imsi|iccid|meid|serial(?:\s*number)?|s\s*\/\s*n|sn|mac)\b|\d{11,}/i.test(q.replace(/(\d)[\s.-]+(?=\d)/g,'$1'))) return null;
     return q;
   }
-  const TYPE_WORD = {all:'',charging:'ładowania',board:'płyta',flex:'taśma',battery:'bateria',back:'klapka',screen:'wyświetlacz',camera:'kamera',speaker:'głośnik',sim:'sim',laptop:''};
+  const TYPE_WORD = {all:'',charging:'ładowania',board:'płyta',flex:'taśma',battery:'bateria',back:'klapka',screen:'wyświetlacz',camera:'kamera',speaker:'głośnik',sim:'sim',laptop:'',frame:'korpus',glass:'szkło kamery',finger:'czytnik',buttons:'taśma przycisków',vibra:'wibracja',antenna:'antena'};
   const enc = encodeURIComponent;
   // Wyszukiwarki samych sklepów: tam są zdjęcia części, ceny i stany. Otwiera je użytkownik; program ich nie pobiera.
   const SHOPS = [
@@ -42,6 +42,15 @@
     const model=sm?sm[1].toUpperCase():q.replace(/^(?:Samsung(?:\s+Galaxy)?|Xiaomi(?=\s+(?:Redmi|Poco|Mi))|Apple)\s+/i,'');
     const isCode=!sm&&/^[A-Za-z0-9._/-]+$/.test(q)&&/\d/.test(q)&&q.length>3&&!/^(?:iphone|redmi|poco)/i.test(q);
     return isCode||!TYPE_WORD[type]?model:model+' '+TYPE_WORD[type];
+  }
+  // Odpowiedź serwera rozpoznającego: tylko znane rodzaje i krótkie, czyste napisy.
+  const LOOK = {charging:'charging',screen:'screen',battery:'battery',back:'back',frame:'frame',camera:'camera',camera_glass:'glass',main_flex:'flex',button_flex:'buttons',fingerprint:'finger',speaker:'speaker',earpiece:'speaker',vibrator:'vibra',antenna:'antenna',sim:'sim',board:'board',laptop:'laptop',other:'other',none:'none'};
+  function lookResult(data) {
+    const p=data&&data.part, own=k=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(LOOK,k)?LOOK[k]:'';
+    const type=p?own(p.type):''; if(!type) return null;
+    const n=Number(p.confidence), clean=(v,max)=>typeof v==='string'?v.replace(/[\x00-\x1f<>]/g,' ').trim().slice(0,max):'';
+    const alt=p.alternative?own(p.alternative.type):'';
+    return {type,confidence:Number.isFinite(n)?Math.max(0,Math.min(100,Math.round(n))):0,alternative:alt&&alt!==type&&alt!=='none'?alt:'',features:clean(p.features,160),code:clean(p.code,40)};
   }
   function shopLinks(type, text) {
     const term=searchText(type,text);
@@ -198,5 +207,5 @@
       return {...ref,score:scores.length?scores[0]:null};
     }).sort((a,b)=>(b.score===null?-1:b.score)-(a.score===null?-1:a.score));
   }
-  return { markings, safeQuery, searchText, shopLinks, identify, facts, describe, compare, rank };
+  return { markings, safeQuery, searchText, shopLinks, lookResult, identify, facts, describe, compare, rank };
 });

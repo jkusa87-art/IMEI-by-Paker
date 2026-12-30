@@ -243,3 +243,4 @@ input:focus,select:focus{outline:2px solid var(--acc2);outline-offset:0;border-c
 .partScore{color:var(--mut);font-size:12px;margin:5px 0}
 .backlink{margin-top:-6px}@media(min-width:861px){.hero{flex-wrap:wrap}.backlink{order:3;width:100%;margin-top:0}}
 .partFind.first{border-top:0;margin-top:0;padding-top:0}.partHit+.partFind.first,.note+.partFind.first{margin-top:14px}#parts .partShops{margin-bottom:10px}
+.partCloud{text-align:left}#partKeyOn{color:var(--ok,#34c98b);font-weight:700}.partRate{margin-top:10px}#partLook .partHit{margin-bottom:14px}#partLook .partStatus{margin:0 0 12px}

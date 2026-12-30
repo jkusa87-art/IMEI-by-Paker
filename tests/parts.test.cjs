@@ -80,3 +80,10 @@ test('pixel-based similarity ranks identical, rotated and distinct boards; blank
   const ranked=P.rank([a],[{title:'Other',descriptor:different},{title:'Same',descriptor:same},{title:'Unknown',descriptor:null}]);
   assert.deepEqual(ranked.map(r=>r.title),['Same','Other','Unknown']);assert.equal(ranked[2].score,null);
 });
+test('server answer: only known part types and clean short text',()=>{
+  const r=P.lookResult({part:{type:'camera_glass',confidence:'91.4',alternative:{type:'camera'},features:'<img onerror=1>'+'a'.repeat(300),code:5}});
+  assert.equal(r.type,'glass');assert.equal(r.confidence,91);assert.equal(r.alternative,'camera');assert.ok(r.features.length<=160&&!/[<>]/.test(r.features));assert.equal(r.code,'');
+  for(const bad of [null,{},{part:{}},{part:{type:'constructor'}},{part:{type:['screen']}}]) assert.equal(P.lookResult(bad),null);
+  assert.equal(P.lookResult({part:{type:'none',confidence:999}}).confidence,100);
+  assert.equal(P.shopLinks('glass','SM-A326B')[0].term,'A326 szkło kamery');
+});

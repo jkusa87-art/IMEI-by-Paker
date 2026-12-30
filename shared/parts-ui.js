@@ -2,15 +2,20 @@
 (function(root) {
   'use strict';
   const P = root.PakerPartsCore;
-  root.PakerPartsUI = function({T, esc, openUrl, getJSON, toCanvas, findCodes, enhance, clone, toast, copy}) {
+  root.PakerPartsUI = function({T, esc, openUrl, getJSON, toCanvas, findCodes, enhance, clone, toast, copy, store, lang}) {
     const $ = s => document.querySelector(s);
     const panel = $('#partsMain');
     const android = root.PakerAndroid || null;
     const touch = !!android || !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches);
     const types = {
       all: T('Dowolna część'), charging: T('Płytka ładowania / USB'), screen: T('Wyświetlacz'), battery: T('Bateria'), back: T('Tył telefonu / obudowa'),
-      camera: T('Moduł aparatu'), flex: T('Taśma połączeniowa'), board: T('Płyta główna'), speaker: T('Głośnik'), sim: T('Szufladka SIM'), laptop: T('Część laptopa')
+      camera: T('Moduł aparatu'), flex: T('Taśma połączeniowa'), board: T('Płyta główna'), speaker: T('Głośnik'), sim: T('Szufladka SIM'), laptop: T('Część laptopa'),
+      frame: T('Korpus / ramka'), glass: T('Szkło aparatu'), finger: T('Czytnik linii papilarnych'), buttons: T('Taśma przycisków'), vibra: T('Wibracja'), antenna: T('Antena')
     };
+    // Rozpoznawanie po wyglądzie na serwerze Paker. Działa tylko z kodem dostępu, który użytkownik sam wpisze.
+    const CLOUD = 'https://paker-czesci.pakersoft.workers.dev/api/part';
+    const key = () => String(store.get('part-code','')||'');
+    const typeName = k => k==='other' ? T('Inna część') : types[k];
     const HIT = {
       battery: {ico:'🔋', name:T('Bateria'), type:'battery'}, panel: {ico:'🖥️', name:T('Matryca laptopa'), type:'laptop'},
       laptopBoard: {ico:'🧩', name:T('Płyta główna'), type:'laptop'}, screen: {ico:'📱', name:T('Wyświetlacz'), type:'screen'},
@@ -31,9 +36,15 @@
         <input type="file" id="partFile" accept="image/*" hidden><input type="file" id="partShotFile" accept="image/*" capture="environment" hidden>
         <p class="hint center" id="partTip">${T('Najlepiej sama część z bliska, na jednolitym tle. Napisy nie są potrzebne.')}</p>
         ${touch ? '' : `<div id="partDrop" class="drop">${T('Dodaj do 4 zdjęć tej samej części (lub przeciągnij je tutaj).')}</div>`}
+        <details class="partFind partCloud"><summary>${T('Automatyczne rozpoznawanie (test)')} <span id="partKeyOn"></span></summary>
+          <p class="note">${T('Kod wydaje autor programu. Bez kodu reszta programu działa jak dotąd.')}</p>
+          <label class="lbl" for="partKey">${T('Kod dostępu')}</label><input id="partKey" type="password" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <div class="chips partRow"><button class="btn sm pri" id="partKeySave">${T('Zapisz kod')}</button><button class="btn sm" id="partKeyDel">${T('Usuń kod')}</button></div>
+          <p class="note">${T('Po zapisaniu kodu każde nowe zdjęcie części trafia na serwer Paker w Cloudflare, do modelu AI. Serwer nie zapisuje zdjęć.')}</p></details>
         <div id="partVideoWrap" class="vwrap partVideo" hidden><video id="partVideo" playsinline muted></video><div class="vbar"><button class="btn pri" id="partShot">${T('Zrób zdjęcie')}</button><button class="btn" id="partCamOff">${T('Wyłącz kamerę')}</button></div></div>
       </div></section>
       <section class="card right" id="partResultCard" hidden><div class="pad scroll">
+        <div id="partLook" aria-live="polite"></div>
         <div id="partResults" aria-live="polite"></div>
         <div class="partFind first"><button class="btn wide" id="partLens">🔎 ${T('Rozpoznaj po wyglądzie (Google Lens)')} ↗</button>
           <p class="note">${T('To zdjęcie trafi do Google dopiero po naciśnięciu przycisku.')}</p></div>
@@ -50,7 +61,8 @@
           <button class="btn partRow" id="partRefPick">${T('Dodaj zdjęcie wzorcowe')}</button><input type="file" id="partRefFile" accept="image/*" hidden>
           <div id="partRefs"></div><p class="note">${T('Podobieństwo obrazu to wskazówka, nie pewność modelu ani potwierdzenie zgodności części.')}</p></details>
       </div></section>`;
-    let photos=[], localRefs=[], active=false, busy=false, loading=0, generation=0, engine=null, stream=null, cameraEpoch=0, opening=false, models=null, edited=false, phone='', found={hits:[],facts:{}};
+    let photos=[], localRefs=[], active=false, busy=false, loading=0, generation=0, engine=null, stream=null, cameraEpoch=0, opening=false, models=null, edited=false, phone='', found={hits:[],facts:{}}, look=null, looking=null, typed=false;
+    const report=[];
     const loadModels=()=>models?Promise.resolve(models):getJSON('tac/models.json',15000).then(m=>(models=m)).catch(()=>null);
     const type=()=>$('#partType').value;
     const status=msg=>{$('#partStatus').textContent=msg;};
@@ -63,6 +75,7 @@
     const stop=()=>{
       const cam=stopCamera(), work=busy||loading>0;
       ++generation; busy=false; loading=0;
+      if(looking){looking.abort();looking=null;look=null;renderLook();}
       if(engine){engine.close();engine=null;}
       if(work) {status(T('Analiza przerwana.'));render(true);}
       update();
@@ -104,7 +117,7 @@
       if(photos.length) $('#partClear').onclick=clear;
     }
     function clear(){
-      stop();photos=[];localRefs=[];edited=false;found={hits:[],facts:{}};$('#partQuery').value='';$('#partRefName').value='';$('#partType').value='all';$('#partQuery').value=phone;status('');
+      stop();photos=[];localRefs=[];edited=typed=false;look=null;renderLook();found={hits:[],facts:{}};$('#partQuery').value='';$('#partRefName').value='';$('#partType').value='all';$('#partQuery').value=phone;status('');
       renderPhotos();render(false);renderRefs();update();
     }
     const allText=()=>photos.map(p=>p.text).join('\n');
@@ -112,7 +125,7 @@
       found=P.identify(allText(),models,photos.map(p=>p.sure).join('\n'));
       const h=found.hits[0];
       if(!edited){
-        if(h||found.facts.battery)$('#partType').value=h?HIT[h.type].type:'battery';
+        if((h||found.facts.battery)&&!typed)$('#partType').value=h?HIT[h.type].type:'battery';
         $('#partQuery').value=h?(h.label||h.code):phone;
       }
       // Ten sam niepewny odczyt po raz drugi: dalsze przebiegi już nic nie zmienią.
@@ -161,6 +174,7 @@
       const p={preview:toCanvas(full,1600).toDataURL('image/jpeg',.86),descriptor:descriptor(src),text:'',sure:''};
       photos.push(p);busy=true;bar(.03);renderPhotos();renderRefs();analyse();render(false);update();status(T('Szukam napisu na części…'));
       const id=generation, alive=()=>id===generation&&active;
+      recognise(full,alive);
             const add=text=>{if(!alive())return true;p.text+='\n'+text;const sure=analyse();render(false);renderShops();return sure;};
       try{
         await loadModels();
@@ -180,11 +194,56 @@
         if(id===generation){
           if(engine)engine.close();engine=null;busy=false;bar(1);
           analyse();render(true);update();
-          status(found.hits.length?'':T('Bez czytelnego napisu – rozpoznaj po wyglądzie albo porównaj w sklepie.'));
+          status(found.hits.length||look&&look.part||looking?'':T('Bez czytelnego napisu – rozpoznaj po wyglądzie albo porównaj w sklepie.'));
           if(found.hits.length&&root.matchMedia&&root.matchMedia('(max-width: 860px)').matches)setTimeout(()=>$('#partResultCard').scrollIntoView({behavior:'smooth',block:'start'}),60);
         }
       }
     }
+    async function recognise(canvas, alive){
+      if(looking)looking.abort();looking=null;look=null;
+      const code=key();if(!code){renderLook();return;}
+      const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),45000);looking=ctl;look={wait:true};renderLook();
+      const current=()=>alive()&&looking===ctl, t0=Date.now();
+      try{
+        const r=await fetch(CLOUD,{method:'POST',signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json','X-Paker-Code':code},
+          body:JSON.stringify({image:toCanvas(canvas,1024).toDataURL('image/jpeg',.85).split(',')[1]})});
+        const part=r.ok?P.lookResult(await r.json()):null;
+        if(!current())return;
+        look=part?{part,s:((Date.now()-t0)/1000).toFixed(1)}:{error:r.status===401?T('Zły kod dostępu.'):r.status===429?T('Limit rozpoznań wykorzystany. Spróbuj później.'):r.status===503?T('Serwer nie ma jeszcze ustawionego kodu dostępu.'):T('Serwer nie odpowiedział. Spróbuj za chwilę.')};
+        if(part){
+          look.row={part,s:look.s,ok:null,real:''};report.push(look.row);
+          if(!typed&&types[part.type]&&!(found.hits[0]&&found.hits[0].exact)){$('#partType').value=part.type;renderShops();}
+          if(!busy)status('');
+        }
+      }catch(_){if(!current())return;look={error:T('Serwer nie odpowiedział. Spróbuj za chwilę.')};}
+      finally{clearTimeout(timer);if(looking===ctl)looking=null;}
+      renderLook();
+    }
+    function renderLook(){
+      const el=$('#partLook');
+      if(!look){el.innerHTML='';return;}
+      if(look.wait){el.innerHTML=`<p class="partStatus">${T('Rozpoznaję po wyglądzie…')}</p>`;return;}
+      if(look.error){el.innerHTML=`<div class="alert warn">${esc(look.error)}</div>`;return;}
+      const p=look.part, row=look.row, none=p.type==='none';
+      el.innerHTML=card('👁️',none?T('Na zdjęciu nie widać części.'):typeName(p.type),T('Rozpoznane po wyglądzie'),
+        (none?'':`<div class="chips"><span class="chip">${T('Pewność według modelu: {n}%',{n:p.confidence})}</span>${p.alternative?`<span class="chip">${T('Może też')}: ${esc(typeName(p.alternative))}</span>`:''}</div>`)
+        +(p.features&&lang()==='pl'?`<p class="note">${esc(p.features)}</p>`:'')
+        +`<div class="chips partRate"><button class="btn sm${row.ok===true?' pri':''}" data-rate="1" aria-pressed="${row.ok===true}">${T('Dobrze')}</button><button class="btn sm${row.ok===false?' pri':''}" data-rate="0" aria-pressed="${row.ok===false}">${T('Źle')}</button><button class="btn sm" id="partReport">⧉ ${T('Kopiuj raport')}</button></div>`
+        +(row.ok===false?`<p class="note">${T('Wybierz niżej właściwy rodzaj części.')}</p>`:''));
+      el.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{row.ok=b.dataset.rate==='1';if(row.ok)row.real='';renderLook();});
+      $('#partReport').onclick=async()=>{
+        const rated=report.filter(r=>r.ok!==null), good=rated.filter(r=>r.ok).length;
+        const text=['Dobrze: '+good+' z '+rated.length,...report.map((r,i)=>(i+1)+'. '+r.part.type+' '+r.part.confidence+'% '+r.s+' s – '+(r.ok===null?'bez oceny':r.ok?'dobrze':'źle'+(r.real?', to: '+r.real:''))+' ('+r.part.features+')')].join('\n');
+        if(await copy(text))toast(T('Skopiowano'));
+      };
+    }
+    function renderKey(){const on=!!key();$('#partKeyOn').textContent=on?'✓':'';$('#partKeyDel').hidden=!on;$('#partKey').value='';}
+    $('#partKeySave').onclick=()=>{
+      const v=$('#partKey').value.trim();if(!/^[\x21-\x7e]{1,128}$/.test(v)){toast(T('Zły kod dostępu.'));$('#partKey').focus();return;}
+      store.set('part-code',v);renderKey();toast(T('Kod zapisany.'));
+    };
+    $('#partKeyDel').onclick=()=>{store.set('part-code','');renderKey();};
+    renderKey();
     async function loadPhoto(file){
       if(!active||busy||photos.length+loading>=4)return;
       stopCamera();const id=generation;loading++;bar(.01);update();status('');
@@ -234,7 +293,7 @@
     $('#partFile').onchange=picked(loadPhoto);$('#partShotFile').onchange=picked(loadPhoto);
     $('#partCam').onclick=camera;$('#partCamOff').onclick=stopCamera;$('#partStop').onclick=stop;
     $('#partShot').onclick=()=>{try{const v=$('#partVideo');if(!v.videoWidth||!v.videoHeight)return;const c=toCanvas(v,4000);stopCamera();addPhoto(c);}catch(_){status(T('Nie udało się odczytać zdjęcia.'));}};
-    $('#partQuery').oninput=()=>{edited=true;renderShops();};$('#partType').onchange=renderShops;
+    $('#partQuery').oninput=()=>{edited=true;renderShops();};$('#partType').onchange=()=>{typed=true;if(look&&look.row&&look.row.ok===false)look.row.real=type();renderShops();};
     $('#partLens').onclick=lens;
     $('#partRefPick').onclick=()=>$('#partRefFile').click();$('#partRefFile').onchange=picked(loadRef);
     const drop=$('#partDrop');

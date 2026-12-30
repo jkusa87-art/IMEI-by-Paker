@@ -969,7 +969,7 @@
   };
 
   /* start */
-  partsUI = window.PakerPartsUI({T, esc, openUrl, getJSON, toCanvas, findCodes, enhance, clone, toast, copy});
+  partsUI = window.PakerPartsUI({T, esc, openUrl, getJSON, toCanvas, findCodes, enhance, clone, toast, copy, store, lang: () => LANG});
   setTab(tab);
   const qs = new URLSearchParams(location.search);
   if (qs.has('imei') || qs.has('sn')) { try { history.replaceState(null, '', location.pathname + location.hash); } catch {} }

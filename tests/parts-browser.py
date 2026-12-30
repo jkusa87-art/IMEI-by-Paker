@@ -6,7 +6,7 @@ from threading import Thread
 from io import BytesIO
 from PIL import Image, ImageDraw, ImageFont
 from playwright.sync_api import sync_playwright, expect
-import os, re
+import os, re, json
 from urllib.parse import urlparse, parse_qs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,11 +33,14 @@ try:
         exe = os.environ.get('CHROMIUM')
         browser = pw.chromium.launch(executable_path=exe, args=['--no-sandbox'] if exe else [])
         ctx = browser.new_context(locale='pl-PL', service_workers='block', viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
-        sent = []
+        sent = []; cloud = {'on': False, 'status': 200, 'req': [], 'body': {}}
         def route(r):
             u = r.request.url
             if u.startswith(base + '/') and r.request.method == 'GET': return r.continue_()
-            if 'wiki' in u or 'google' in u: sent.append(u)
+            if 'workers.dev' in u and cloud['on']:
+                cloud['req'].append((r.request.headers, json.loads(r.request.post_data)))
+                return r.fulfill(status=cloud['status'], headers={'Access-Control-Allow-Origin': '*'}, json=cloud['body'])
+            if 'wiki' in u or 'google' in u or 'workers.dev' in u: sent.append(u)
             r.abort()
         ctx.route('**/*', route)
         page = ctx.new_page(); errors = []
@@ -86,7 +89,7 @@ try:
         expect(page.locator('#partShops [data-part-shop]')).to_have_count(0)
         expect(page.locator('#partShops')).to_contain_text('Usuń prywatne identyfikatory')
         # Własny wzorzec
-        page.locator('details.partFind summary').click()
+        page.locator('#partResultCard details.partFind summary').click()
         page.locator('#partRefName').fill('Synthetic reference')
         page.locator('#partRefFile').set_input_files({'name': 'ref.jpg', 'mimeType': 'image/jpeg', 'buffer': BATTERY})
         expect(page.locator('#partRefs')).to_contain_text('Synthetic reference')
@@ -104,6 +107,29 @@ try:
         # „Przerwij” od razu zatrzymuje pracę
         add(BATTERY); page.locator('#partStop').click()
         expect(page.locator('#partWork')).to_be_hidden(); expect(page.locator('#partStatus')).to_contain_text('Analiza przerwana')
+        page.locator('#partClear').click()
+        # Serwer rozpoznający: do tej pory nic tam nie poszło; po wpisaniu kodu wynik ustawia rodzaj części i sklepy.
+        assert not sent, sent
+        cloud.update(on=True, body={'part': {'type': 'charging', 'confidence': 88, 'alternative': {'type': 'main_flex'}, 'features': 'złącze USB-C <b>x</b>', 'code': ''}})
+        page.locator('.partCloud summary').click(); page.locator('#partKey').fill('synthetic-code'); page.locator('#partKeySave').click()
+        expect(page.locator('#partKeyOn')).to_have_text('✓'); expect(page.locator('#partKey')).to_have_value('')
+        add(BLANK)
+        look = page.locator('#partLook')
+        expect(look).to_contain_text('Płytka ładowania / USB'); expect(look).to_contain_text('88%'); expect(look).to_contain_text('Taśma połączeniowa'); assert look.locator('b').count() == 0
+        headers, body = cloud['req'][0]
+        assert headers['x-paker-code'] == 'synthetic-code' and list(body) == ['image'] and body['image'].startswith('/9j/') and len(body['image']) < 1400000
+        expect(page.locator('#partType')).to_have_value('charging')
+        look.locator('[data-rate="0"]').click(); page.locator('#partType').select_option('sim'); expect(look).to_contain_text('Wybierz niżej')
+        page.locator('[data-part-shop="0"]').click(); assert parse_qs(urlparse(page.evaluate('testOpened.at(-1)')).query)['search_phrase'] == ['A326 sim']
+        expect(page.locator('#partWork')).to_be_hidden(timeout=120000); expect(page.locator('#partStatus')).to_have_text('')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.locator('#partClear').click(); expect(look).to_be_empty()
+        for status, text in [(401, 'Zły kod dostępu'), (429, 'Limit rozpoznań'), (503, 'nie ma jeszcze'), (500, 'nie odpowiedział')]:
+            cloud.update(status=status, body={'error': 'x'})
+            add(BLANK); expect(look).to_contain_text(text); expect(page.locator('#partLens')).to_be_visible()
+            page.locator('#partClear').click()
+        page.locator('#partKeyDel').click(); expect(page.locator('#partKeyOn')).to_have_text(''); n = len(cloud['req'])
+        add(BLANK); expect(page.locator('#partWork')).to_be_hidden(timeout=120000); assert len(cloud['req']) == n; expect(look).to_be_empty()
         page.locator('#tabPhone').click(); expect(page.locator('#numberMain')).to_be_visible()
         assert not sent, sent
         assert not errors, errors
