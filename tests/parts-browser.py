@@ -6,7 +6,7 @@ from threading import Thread
 from io import BytesIO
 from PIL import Image, ImageDraw, ImageFont
 from playwright.sync_api import sync_playwright, expect
-import os, json
+import os, json, re
 from urllib.parse import urlparse, parse_qs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,8 +69,18 @@ try:
         page.locator('#partSearch').click()
         expect(page.locator('#partResults .partResult')).to_have_count(2,timeout=60000)
         expect(page.locator('#partResults .partResult').first).to_contain_text('Synthetic exact')
-        expect(page.locator('#partResults .partResult').first).to_contain_text('100/100')
-        expect(page.locator('#partResults .partResult').first).to_contain_text('Test author')
+        # Canvas/image decoding and thumbnail resampling can change a few pixels.
+        # Check both high similarity and discrimination; exact mathematical identity
+        # remains tested separately in parts.test.cjs.
+        def score(result):
+            value=result.locator('.partScore').inner_text()
+            match=re.search(r'(\d+)/100',value)
+            assert match, value
+            return int(match.group(1))
+        results=page.locator('#partResults .partResult')
+        exact, other=score(results.nth(0)),score(results.nth(1))
+        assert 95 <= exact <= 100 and exact > other, (exact,other)
+        expect(results.first).to_contain_text('Test author')
         assert len(sent)==2 and all(CODE in u and 'data:image' not in u for u in sent)
         # Second photo plus a user-supplied reference, independently of Wikimedia.
         page.locator('#partFile').set_input_files({'name':'test-back.png','mimeType':'image/png','buffer':sample(True)})
@@ -79,7 +89,7 @@ try:
         page.locator('#partRefName').fill('Synthetic reference')
         page.locator('#partRefFile').set_input_files({'name':'ref.png','mimeType':'image/png','buffer':sample()})
         expect(page.locator('#partResults .partResult').first).to_contain_text('Synthetic reference')
-        expect(page.locator('#partResults .partResult').first).to_contain_text('100/100')
+        assert 95 <= score(page.locator('#partResults .partResult').first) <= 100
         page.locator('#partQuery').fill('IMEI 001234567890128')
         expect(page.locator('#partShops [data-part-shop]')).to_have_count(0)
         page.locator('#partSearch').click()

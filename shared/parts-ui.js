@@ -123,9 +123,9 @@
       $('#partResults').querySelectorAll('[data-part-use]').forEach(b=>b.onclick=()=>{ $('#partQuery').value=ranked[+b.dataset.partUse].title.slice(0,100);++queryEpoch;searching=false;update();$('#partQuery').focus(); });
     }
     function changedQuery(){++queryEpoch;searching=false;refs=[];renderResults();update();}
-    async function addPhoto(canvas, expected=generation){
+    async function addPhoto(canvas, expected=generation, visualSource=canvas){
       if(!active||expected!==generation||photos.length>=4)return;
-      const p={preview:toCanvas(canvas,1500).toDataURL('image/jpeg',.84),descriptor:descriptor(canvas),markings:[]};
+      const p={preview:toCanvas(canvas,1500).toDataURL('image/jpeg',.84),descriptor:descriptor(visualSource),markings:[]};
       photos.push(p);refs=[];searching=false;++queryEpoch;renderPhotos();renderMarkings();renderResults();busy=true;update();status(T('Rozpoznaję tekst…'));
       const id=generation;
       const add=text=>{p.markings=[...new Set([...p.markings,...P.markings(text)])].slice(0,24);};
@@ -155,7 +155,8 @@
       try{
         const im=await imageFromFile(file);
         if(id!==generation||!active)return;
-        await addPhoto(toCanvas(im,1800),id);
+        // Describe the decoded source directly, just as for remote references; avoid double resampling.
+        await addPhoto(toCanvas(im,1800),id,im);
       }catch(_){if(id===generation)status(T('Nie udało się odczytać zdjęcia.'));}
       finally{if(id===generation){loading--;update();}}
     }
@@ -214,7 +215,7 @@
       try{
         const img=await imageFromFile(file);
         if(!active||id!==generation||localRefs.length>=8)return;
-        const c=toCanvas(img,1200);localRefs.push({title:name,img:c.toDataURL('image/jpeg',.75),descriptor:descriptor(c)});
+        const c=toCanvas(img,1200);localRefs.push({title:name,img:c.toDataURL('image/jpeg',.75),descriptor:descriptor(img)});
         renderResults();update();
       }catch(_){if(id===generation)status(T('Nie udało się odczytać zdjęcia.'));}
     }
