@@ -64,6 +64,7 @@ try:
         assert parse_qs(urlparse(page.evaluate('testOpened.at(-1)')).query)['search_query'][0] == 'A326 ładowania'
         expect(page.locator('#partWork')).to_be_hidden(timeout=120000); expect(page.locator('#partQuery')).to_have_value('SM-A326B')
         page.locator('#partClear').click()
+        sent.clear()  # opis telefonu z Wikipedii; dalej, przy części, nic nie może wyjść
         # Napis obrócony o 97°, a w trakcie odczytu użytkownik wychodzi z programu.
         add(BATTERY)
         page.evaluate('window.pakerPause()')

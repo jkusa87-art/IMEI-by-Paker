@@ -72,7 +72,7 @@
   async function read(src, { engine, enhance, clone, onText, onStep, alive, quick, budget = quick ? 20000 : 45000 }) {
     const end = Date.now() + budget, live = () => alive() && Date.now() < end;
     const small = scale(src, 1500), tilt = skew(small);
-    let step = 0; const total = quick ? 7 : 11, tick = () => onStep(Math.min(0.97, ++step / total));
+    let step = 0; const total = 11, tick = () => onStep(Math.min(0.97, ++step / total));
     const pass = async (img) => {
       let r;
       // Zdjęcie samej faktury (pianka, dywan) potrafi zająć OCR na bardzo długo – taki przebieg pomijamy.
@@ -83,7 +83,7 @@
     };
     let best = null;
     const hint = hints(rotate(small, -tilt)), turns = hint.vertical ? [90, 270, 0, 180] : [0, 180, 90, 270];
-    search: for (const inv of quick ? [hint.light] : [hint.light, !hint.light]) for (const turn of turns) {
+    search: for (const inv of [hint.light, !hint.light]) for (const turn of turns) {
       if (!live()) break search;
       const img = rotate(small, turn - tilt), r = await pass(enhance(clone(img), inv, 1));
       if (!alive()) return;

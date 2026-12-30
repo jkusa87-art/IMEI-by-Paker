@@ -181,7 +181,7 @@ class ScannerWebViewTest {
                 Thread.sleep(1500)
                 scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
                 waitFor(scenario, "document.getElementById('partWork').hidden", 240_000L)
-                val result = eval(scenario, "document.getElementById('partResults').textContent")
+                val result = eval(scenario, "document.getElementById('partResults').textContent + ' | ' + document.getElementById('partStatus').textContent")
                 assertTrue(result, result.contains("BN59") && result.contains("Redmi Note 10"))
             }
         } finally { resolver.delete(uri, null, null) }
