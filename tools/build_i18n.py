@@ -9,6 +9,7 @@ app = open(os.path.join(ROOT, 'shared', 'app.js'), encoding='utf-8').read()
 used = set(re.findall(r"T\('((?:[^'\\]|\\.)*)'", app))
 used |= {u for u in re.findall(r"'([^']+)'", app.split('const SPEC_LABEL = {')[1].split('};')[0]) if not re.fullmatch(r'[a-z_]+', u)}
 used |= {b for a, b in re.findall(r"\['(\w+)', '([^']+)'\]", app.split('const TOPIC = [')[1].split('];')[0])}
+used |= set(re.findall(r"T\('((?:[^'\\]|\\.)*)'", open(os.path.join(ROOT, 'shared', 'parts-ui.js'), encoding='utf-8').read()))
 missing = sorted(u for u in used if u not in S)
 bad = [k for k, v in S.items() if len(v) != 13]
 if missing or bad:
@@ -48,3 +49,4 @@ js = f'''/* Tłumaczenia interfejsu (plik generowany: tools/build_i18n.py). Kluc
 '''
 open(os.path.join(ROOT, 'shared', 'i18n.js'), 'w', encoding='utf-8').write(js)
 print('i18n.js:', len([k for k in S if k in used]), 'texts,', len(js), 'B; unused:', [k for k in S if k not in used])
+

@@ -35,9 +35,10 @@
   <nav class="tabsbar" role="tablist">
     <button class="mtab on" id="tabPhone" role="tab" aria-selected="true">📱 ${T('Telefon / tablet (IMEI)')}</button>
     <button class="mtab" id="tabPc" role="tab" aria-selected="false">💻 ${T('Komputer (numer seryjny)')}</button>
+    <button class="mtab" id="tabParts" role="tab" aria-selected="false">🔎 ${T('Identyfikacja ze zdjęcia')}</button>
     <button class="mtab" id="howTo" type="button">${T('Jak to działa')}</button>
   </nav>
-  <main>
+  <main id="numberMain">
     <section class="card left">
       <div class="pad grow">
         <form id="form" autocomplete="off">
@@ -82,10 +83,12 @@
       <div class="pad scroll" id="res"></div>
     </section>
   </main>
+  <main id="partsMain" hidden></main>
   <p class="foot">${T('Numer jest analizowany lokalnie. Odnośniki zewnętrzne mogą przekazać numer po Twoim potwierdzeniu; Wikipedia otrzymuje nazwę modelu.')}</p>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 
-  let tab = store.get('tab', 'phone') === 'pc' ? 'pc' : 'phone';
+  let tab = ['phone','pc','parts'].includes(store.get('tab','phone')) ? store.get('tab','phone') : 'phone';
+  let partsUI = null;
   let activeIdentifier = '';
   const vendorSel = $('#vendor');
   vendorSel.innerHTML = `<option value="">${T('Rozpoznaj automatycznie')}</option>` + Object.keys(C.VENDORS).filter((k) => k !== 'lenovo-mtm').map((k) => `<option value="${k}">${esc(C.VENDORS[k])}</option>`).join('') + `<option value="other">${T('Inny')}</option>`;
@@ -97,10 +100,14 @@
   }
   function setTab(t) {
     camOff();
+    if (partsUI && t !== 'parts') partsUI.leave();
     ++reqId; activeIdentifier = '';
     tab = t; store.set('tab', t);
     $('#tabPhone').classList.toggle('on', t === 'phone'); $('#tabPhone').setAttribute('aria-selected', t === 'phone');
     $('#tabPc').classList.toggle('on', t === 'pc'); $('#tabPc').setAttribute('aria-selected', t === 'pc');
+    $('#tabParts').classList.toggle('on', t === 'parts'); $('#tabParts').setAttribute('aria-selected', t === 'parts');
+    $('#numberMain').hidden = t === 'parts'; $('#partsMain').hidden = t !== 'parts';
+    if (t === 'parts') { if (window.PakerIconMotion) window.PakerIconMotion.stopAll(); if (partsUI) partsUI.enter(); return; }
     $('#pcExtra').hidden = t !== 'pc';
     const n = $('#num');
     n.value = '';
@@ -113,6 +120,7 @@
   }
   $('#tabPhone').onclick = () => setTab('phone');
   $('#tabPc').onclick = () => setTab('pc');
+  $('#tabParts').onclick = () => setTab('parts');
 
   function toast(msg) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('on');
@@ -768,13 +776,14 @@
     $('#num').value = (k && k.value) || txt.trim().slice(0, 40); check();
   }
   document.addEventListener('paste', (e) => {
+    if (tab === 'parts') return;
     const items = (e.clipboardData && e.clipboardData.items) || [];
     for (const it of items) if (it.kind === 'file' && /^image\//.test(it.type)) { e.preventDefault(); loadFile(it.getAsFile()); return; }
   });
   const drop = $('#drop');
-  ['dragenter', 'dragover'].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
-  ['dragleave', 'drop'].forEach((ev) => document.addEventListener(ev, (e) => { e.preventDefault(); if (ev === 'drop' || e.target === drop) drop.classList.remove('over'); }));
-  document.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) loadFile(f); });
+  ['dragenter', 'dragover'].forEach((ev) => document.addEventListener(ev, (e) => { if (tab === 'parts') return; e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => document.addEventListener(ev, (e) => { if (tab === 'parts') return; e.preventDefault(); if (ev === 'drop' || e.target === drop) drop.classList.remove('over'); }));
+  document.addEventListener('drop', (e) => { if (tab === 'parts') return; const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) loadFile(f); });
   drop.onclick = () => $('#btnPhoto').click();
 
   /* Live scan: exactly one job at a time, next frame only after processing
@@ -858,16 +867,16 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && (stream || opening)) camOff(); });
   window.addEventListener('pagehide', camOff);
   window.addEventListener('orientationchange', () => { if (scan && stream) { scan.previous = ''; scan.count = 0; } });
-  window.addEventListener('keydown', e => { if (e.key === 'Escape' && camOff()) e.preventDefault(); });
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && ((partsUI && tab === 'parts' && partsUI.stop()) || camOff())) e.preventDefault(); });
   // Native Android Back/onStop: close camera and cancel OCR before navigating.
-  window.pakerStopScanner = () => { const g = $('.guide .ghead .btn'); if (g) { g.click(); return true; } return camOff(); };
+  window.pakerStopScanner = () => { const g = $('.guide .ghead .btn'); if (g) { g.click(); return true; } return (partsUI && tab === 'parts' && partsUI.stop()) || camOff(); };
 
   /* ====================== instrukcja „Jak to działa” (wspólna: pakersoft.com/pomoc) ====================== */
   $('#howTo').onclick = () => {
     const title = T('Jak to działa');
     if (!navigator.onLine) { toast(T('Do obejrzenia instrukcji potrzebny jest internet.')); return; }
     const g = tab === 'pc' ? 2 : 0;
-    camOff();
+    camOff(); if (partsUI && tab === 'parts') partsUI.stop();
     const d = document.createElement('div'); d.className = 'guide'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', title);
     d.innerHTML = `<div class="gbox"><div class="ghead"><h2>${title}</h2><button class="btn sm" aria-label="${T('Zamknij')}">✕</button></div><iframe title="${title}" src="https://pakersoft.com/pomoc/?app=imei&amp;embed=1&amp;g=${g}&amp;lang=${LANG}&amp;theme=${document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'}"></iframe></div>`;
     const key = (e) => { if (e.key === 'Escape') close(); }, close = () => { d.remove(); document.removeEventListener('keydown', key); $('#howTo').focus(); };
@@ -876,6 +885,7 @@
   };
 
   /* start */
+  partsUI = window.PakerPartsUI({T, esc, openUrl, getJSON, toCanvas, findCodes, preprocess, enhance, clone});
   setTab(tab);
   const qs = new URLSearchParams(location.search);
   if (qs.has('imei') || qs.has('sn')) { try { history.replaceState(null, '', location.pathname + location.hash); } catch {} }
@@ -883,3 +893,4 @@
   else if (qs.get('sn')) { setTab('pc'); $('#num').value = qs.get('sn'); check(); }
   if ('serviceWorker' in navigator && window.isSecureContext && !window.PakerAndroid && !window.paker && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
+
