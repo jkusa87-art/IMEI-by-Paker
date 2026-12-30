@@ -53,7 +53,7 @@ jobs:
           pip install pillow
           TAC_REFRESH=1 ./sync.sh
           node tests/test.js
-          node --test tests/scanner.test.cjs
+          node --test tests/scanner.test.cjs tests/parts.test.cjs
           node --test tests/settings-sdk.test.cjs tests/settings-imei.test.cjs
           node --test tools/update-policy.test.cjs tools/apk-metadata.test.cjs
       - name: Build Windows app
@@ -173,7 +173,7 @@ jobs:
           pip install pillow
           TAC_REFRESH=1 ./sync.sh
           node tests/test.js
-          node --test tests/scanner.test.cjs
+          node --test tests/scanner.test.cjs tests/parts.test.cjs
           node --test tests/settings-sdk.test.cjs tests/settings-imei.test.cjs
           node --test tools/update-policy.test.cjs tools/apk-metadata.test.cjs
       - name: Real browser OCR and synthetic live stream (local only)
@@ -181,6 +181,7 @@ jobs:
           pip install playwright
           python -m playwright install --with-deps chromium
           python tests/scanner-browser.py
+          python tests/parts-browser.py
       - name: Build AppImage
         working-directory: desktop
         run: |
@@ -214,7 +215,7 @@ jobs:
           pip install pillow
           TAC_REFRESH=1 ./sync.sh
           node tests/test.js
-          node --test tests/scanner.test.cjs
+          node --test tests/scanner.test.cjs tests/parts.test.cjs
           node --test tests/settings-sdk.test.cjs tests/settings-imei.test.cjs
           node --test tools/update-policy.test.cjs tools/apk-metadata.test.cjs
       - name: Klucz do podpisu APK
@@ -378,3 +379,4 @@ jobs:
           (cd dist && sha256sum IMEI-Windows.exe IMEI-Windows7.exe IMEI-Android.apk IMEI-Linux.AppImage "IMEI-Setup-$VERSION.exe" > SHA256SUMS.txt)
           gh release create "$tag" --target "$GITHUB_SHA" --draft --title "IMEI by Paker $tag" --notes-file RELEASE.md dist/IMEI-Windows.exe dist/IMEI-Windows7.exe dist/IMEI-Android.apk dist/IMEI-Linux.AppImage "dist/IMEI-Setup-$VERSION.exe" dist/SHA256SUMS.txt
           gh release edit "$tag" --draft=false --latest
+

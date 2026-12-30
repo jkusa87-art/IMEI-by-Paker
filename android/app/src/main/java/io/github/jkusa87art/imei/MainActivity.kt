@@ -24,6 +24,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.webkit.WebViewAssetLoader
+import androidx.core.content.FileProvider
+import java.io.File
+import android.util.Base64
 import java.util.Locale
 
 /** IMEI by Paker — telefon po IMEI, laptop po numerze seryjnym. Interfejs to wspólny kod z folderu shared/ (WebView). */
@@ -243,6 +246,39 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun openUrl(url: String) = openExternal(url)
 
+        // Explicit user share only; no web upload, no broad storage permission.
+        @JavascriptInterface
+        fun sharePartPhoto(data: String): Boolean {
+            val prefix = "data:image/jpeg;base64,"
+            if (!data.startsWith(prefix) || data.length > 4_000_000) return false
+            val bytes = try { Base64.decode(data.substring(prefix.length), Base64.DEFAULT) } catch (_: IllegalArgumentException) { return false }
+            if (bytes.size < 4 || bytes[0] != 0xff.toByte() || bytes[1] != 0xd8.toByte()) return false
+            return try {
+                val dir = File(cacheDir, "shared-part-photos").apply { mkdirs() }
+                // Cache is private; limit lifetime and count without deleting the just-created share.
+                val old = dir.listFiles()?.sortedByDescending { it.lastModified() }.orEmpty()
+                old.forEachIndexed { index, f ->
+                    if (index >= 9 || System.currentTimeMillis() - f.lastModified() > 86400000L) f.delete()
+                }
+                val photo = File.createTempFile("paker-part-", ".jpg", dir)
+                photo.writeBytes(bytes)
+                val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.partphotos", photo)
+                runOnUiThread {
+                    try {
+                        if (!local(Uri.parse(web.url ?: ""))) return@runOnUiThread
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/jpeg"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            clipData = ClipData.newRawUri("Paker part", uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(Intent.createChooser(send, null))
+                    } catch (_: Exception) { toast(tr(R.string.no_app)) }
+                }
+                true
+            } catch (_: Exception) { false }
+        }
+
         @JavascriptInterface
         fun setLang(code: String) {
             val cfg = Configuration(resources.configuration)
@@ -261,3 +297,4 @@ class MainActivity : Activity() {
         }
     }
 }
+

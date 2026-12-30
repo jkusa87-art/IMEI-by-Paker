@@ -7,7 +7,7 @@ const assert=require('node:assert/strict');
 const base=mkdtempSync(join(tmpdir(),'paker-imei-ui-'));
 try{
  const shared=join(__dirname,'..','shared');
- for(const name of ['app.js','core.js','ocr-engine.js','i18n.js','style.css','paker-theme.js','paker-icon-motion.js','paker-settings-sdk.js','settings-profile-ui.js','settings-profile.css'])copyFileSync(join(shared,name),join(base,name));
+ for(const name of ['app.js','core.js','ocr-engine.js','parts-core.js','parts-ui.js','i18n.js','style.css','paker-theme.js','paker-icon-motion.js','paker-settings-sdk.js','settings-profile-ui.js','settings-profile.css'])copyFileSync(join(shared,name),join(base,name));
  const html=readFileSync(join(shared,'index.html'),'utf8').replace(/<script src="register-sw.js"><\/script>/,'').replace(/<script src="paker-ads.js"[^>]*><\/script>/,'').replace('</body>','<pre id="result">NOT RUN</pre><script src="test.js"></script></body>');
  writeFileSync(join(base,'index.html'),html);
  writeFileSync(join(base,'test.js'),`window.addEventListener('DOMContentLoaded',()=>{
@@ -46,3 +46,4 @@ try{
  if(p.error)throw p.error;assert.equal(p.status,0,p.stderr);
  const result=p.stdout.match(/<pre id="result">([^<]+)<\/pre>/)?.[1];assert.equal(result,'PASS: IMEI UI preview and apply, language and theme after refresh');console.log(result);
 }finally{rmSync(base,{recursive:true,force:true});}
+
