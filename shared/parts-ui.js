@@ -8,8 +8,8 @@
     const android = root.PakerAndroid || null;
     const touch = !!android || !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches);
     const types = {
-      all: T('Dowolna część'), battery: T('Bateria'), screen: T('Wyświetlacz'), charging: T('Płytka ładowania / USB'), board: T('Płyta główna'),
-      flex: T('Taśma połączeniowa'), back: T('Tył telefonu / obudowa'), camera: T('Moduł aparatu'), laptop: T('Część laptopa')
+      all: T('Dowolna część'), charging: T('Płytka ładowania / USB'), screen: T('Wyświetlacz'), battery: T('Bateria'), back: T('Tył telefonu / obudowa'),
+      camera: T('Moduł aparatu'), flex: T('Taśma połączeniowa'), board: T('Płyta główna'), speaker: T('Głośnik'), sim: T('Szufladka SIM'), laptop: T('Część laptopa')
     };
     const HIT = {
       battery: {ico:'🔋', name:T('Bateria'), type:'battery'}, panel: {ico:'🖥️', name:T('Matryca laptopa'), type:'laptop'},
@@ -19,7 +19,7 @@
     panel.innerHTML = `
       <section class="card left"><div class="pad grow">
         <div id="partIntro" class="partIntro"><div class="partIco" aria-hidden="true">🔎</div><h2>${T('Co to za część?')}</h2>
-          <p>${T('Sfotografuj napisy na części. Program odczyta kod i poda, do czego ona pasuje.')}</p></div>
+          <p>${T('Zrób zdjęcie części. Rozpoznasz ją po wyglądzie i od razu sprawdzisz ceny w sklepach.')}</p></div>
         <div id="partPhotos" class="partPhotos"></div>
         <div id="partWork" class="partWork" hidden><div class="prog" role="progressbar" aria-label="OCR" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="partBar"></i></div>
           <button class="btn sm" id="partStop">${T('Przerwij')}</button></div>
@@ -29,27 +29,28 @@
           <button class="btn big" id="partPhoto"><span aria-hidden="true">🖼️</span>${T('Z galerii')}</button>
         </div>
         <input type="file" id="partFile" accept="image/*" hidden><input type="file" id="partShotFile" accept="image/*" capture="environment" hidden>
-        <p class="hint center" id="partTip">${T('Najlepiej z bliska i ostro, bez odblasków. Zdjęcie może być obrócone.')}</p>
+        <p class="hint center" id="partTip">${T('Najlepiej sama część z bliska, na jednolitym tle. Napisy nie są potrzebne.')}</p>
         ${touch ? '' : `<div id="partDrop" class="drop">${T('Dodaj do 4 zdjęć tej samej części (lub przeciągnij je tutaj).')}</div>`}
         <div id="partVideoWrap" class="vwrap partVideo" hidden><video id="partVideo" playsinline muted></video><div class="vbar"><button class="btn pri" id="partShot">${T('Zrób zdjęcie')}</button><button class="btn" id="partCamOff">${T('Wyłącz kamerę')}</button></div></div>
       </div></section>
       <section class="card right" id="partResultCard" hidden><div class="pad scroll">
         <div id="partResults" aria-live="polite"></div>
-        <div class="partFind"><label class="lbl" for="partQuery">${T('Kod części lub model (sprawdź i popraw)')}</label>
-          <div class="inrow"><input id="partQuery" maxlength="100" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BN59, EB-BA525ABY, SM-A525F…"></div>
-          <div id="partMarkings" class="cands"></div></div>
-        <div class="partFind" id="partShopBox"><h3>${T('Sprawdź dostępność w sklepach')}</h3><div id="partShops" class="partShops"></div>
-          <button class="btn wide" id="partGoogleImages">${T('Zobacz zdjęcia w Google')} ↗</button></div>
-        <div class="partFind"><button class="btn wide" id="partLens">${T('Szukaj zdjęciem w Google Lens')} ↗</button>
+        <div class="partFind first"><button class="btn wide" id="partLens">🔎 ${T('Rozpoznaj po wyglądzie (Google Lens)')} ↗</button>
           <p class="note">${T('To zdjęcie trafi do Google dopiero po naciśnięciu przycisku.')}</p></div>
-        <details class="partFind"><summary>${T('Porównaj z własnym zdjęciem wzorcowym')}</summary>
-          <label class="lbl" for="partType">${T('Rodzaj części')}</label>
+        <div class="partFind"><h3>${T('Zdjęcia i ceny części w sklepach')}</h3>
+          <label class="lbl" for="partQuery">${T('Model telefonu albo kod części')}</label>
+          <input id="partQuery" maxlength="100" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="SM-A326B, Redmi Note 10, BN59…">
+          <div id="partMarkings" class="cands"></div>
+          <label class="lbl partRow" for="partType">${T('Rodzaj części')}</label>
           <select id="partType">${Object.keys(types).map(k=>'<option value="'+k+'">'+esc(types[k])+'</option>').join('')}</select>
-          <label class="lbl partRow" for="partRefName">${T('Model lub opis wzorca')}</label><input id="partRefName" maxlength="100">
+          <div id="partShops" class="partShops partRow"></div>
+          <p class="note" id="partShopNote"></p></div>
+        <details class="partFind"><summary>${T('Porównaj z własnym zdjęciem wzorcowym')}</summary>
+          <label class="lbl" for="partRefName">${T('Model lub opis wzorca')}</label><input id="partRefName" maxlength="100">
           <button class="btn partRow" id="partRefPick">${T('Dodaj zdjęcie wzorcowe')}</button><input type="file" id="partRefFile" accept="image/*" hidden>
           <div id="partRefs"></div><p class="note">${T('Podobieństwo obrazu to wskazówka, nie pewność modelu ani potwierdzenie zgodności części.')}</p></details>
       </div></section>`;
-    let photos=[], localRefs=[], active=false, busy=false, loading=0, generation=0, engine=null, stream=null, cameraEpoch=0, opening=false, models=null, edited=false, found={hits:[],facts:{}};
+    let photos=[], localRefs=[], active=false, busy=false, loading=0, generation=0, engine=null, stream=null, cameraEpoch=0, opening=false, models=null, edited=false, phone='', found={hits:[],facts:{}};
     const loadModels=()=>models?Promise.resolve(models):getJSON('tac/models.json',15000).then(m=>(models=m)).catch(()=>null);
     const type=()=>$('#partType').value;
     const status=msg=>{$('#partStatus').textContent=msg;};
@@ -103,7 +104,7 @@
       if(photos.length) $('#partClear').onclick=clear;
     }
     function clear(){
-      stop();photos=[];localRefs=[];edited=false;found={hits:[],facts:{}};$('#partQuery').value='';$('#partRefName').value='';$('#partType').value='all';status('');
+      stop();photos=[];localRefs=[];edited=false;found={hits:[],facts:{}};$('#partQuery').value='';$('#partRefName').value='';$('#partType').value='all';$('#partQuery').value=phone;status('');
       renderPhotos();render(false);renderRefs();update();
     }
     const allText=()=>photos.map(p=>p.text).join('\n');
@@ -111,9 +112,8 @@
       found=P.identify(allText(),models,photos.map(p=>p.sure).join('\n'));
       const h=found.hits[0];
       if(!edited){
-        $('#partType').value=h?HIT[h.type].type:found.facts.battery?'battery':'all';
-        const codes=markings();
-        $('#partQuery').value=h?(h.label||h.code):codes.length===1&&P.safeQuery(codes[0])?codes[0]:'';
+        if(h||found.facts.battery)$('#partType').value=h?HIT[h.type].type:'battery';
+        $('#partQuery').value=h?(h.label||h.code):phone;
       }
       // Ten sam niepewny odczyt po raz drugi: dalsze przebiegi już nic nie zmienią.
       return !!(h&&(h.exact||h.type==='battery'&&h.n>=2&&found.hits.length===1));
@@ -121,7 +121,7 @@
     const markings=()=>[...new Set(photos.flatMap(p=>P.markings(p.sure)))].filter(c=>!/^(?:\d+(?:[.,]\d+)?(?:WH|V|MAH|A|W|MM)|(?:19|20)\d{6})$/.test(c)).slice(0,10);
     const card=(ico,title,sub,body)=>`<article class="partHit"><div class="partHead"><span class="partIco sm" aria-hidden="true">${ico}</span><div><small>${esc(sub)}</small><strong>${esc(title)}</strong></div></div>${body}</article>`;
     function render(done){
-      const show=photos.length>0&&(done||found.hits.length>0);
+      const show=photos.length>0; // sklepy i Lens są dostępne od razu, napis dochodzi w tle
       $('#partResultCard').hidden=!show;
       if(!show){$('#partResults').innerHTML='';return;}
       const f=found.facts, chips=x=>x.filter(Boolean).map(v=>`<span class="chip">${esc(v)}</span>`).join('');
@@ -137,8 +137,7 @@
             +`<button class="btn sm" data-part-copy="${esc(h.label||h.code)}">⧉ ${T('Kopiuj')}</button>`);
         }).join('')+(first.models.length?`<p class="note">${T('Lista urządzeń pochodzi z danych sklepów z częściami. Przed zakupem porównaj kod i złącze.')}</p>`:'');
       } else {
-        $('#partResults').innerHTML=card(f.battery?'🔋':'❔',f.battery?T('Bateria'):T('Nie rozpoznałem tej części'),f.battery?T('Nie rozpoznałem tej części'):'',
-          `<div class="chips">${chips([f.mah,f.volt])}</div><p>${T('Dodaj ostrzejsze zdjęcie samego napisu albo poszukaj po wyglądzie w Google Lens.')}</p>`);
+        $('#partResults').innerHTML=f.battery?card('🔋',T('Bateria'),'',`<div class="chips">${chips([f.mah,f.volt])}</div>`):'';
       }
       $('#partLens').classList.toggle('pri',!found.hits.length);
       $('#partResults').querySelectorAll('[data-part-copy]').forEach(b=>b.onclick=async()=>{if(await copy(b.dataset.partCopy))toast(T('Skopiowano'));});
@@ -148,9 +147,8 @@
     }
     function renderShops(){
       const el=$('#partShops'), q=$('#partQuery').value.trim(), shops=P.shopLinks(type(),q);
-      $('#partShopBox').hidden=!q;
       el.innerHTML=q&&!shops.length?`<p class="alert warn">${T('Usuń prywatne identyfikatory z zapytania.')}</p>`:shops.map((s,i)=>`<button class="btn" data-part-shop="${i}">${esc(s.name)} ↗</button>`).join('');
-      $('#partGoogleImages').hidden=!shops.length;
+      $('#partShopNote').textContent=shops.length?T('Sklep otworzy się z wynikami dla: {q}. Porównaj zdjęcia części, tam też są ceny.',{q:shops[0].term}):q?'':T('Wpisz model telefonu. Gdy wcześniej sprawdzisz IMEI, wpisze się sam.');
       el.querySelectorAll('[data-part-shop]').forEach(b=>b.onclick=()=>openUrl(shops[+b.dataset.partShop].url));
     }
     function renderRefs(){
@@ -161,10 +159,9 @@
       if(!active||expected!==generation||photos.length>=4)return;
       const full=toCanvas(src,4000);
       const p={preview:toCanvas(full,1600).toDataURL('image/jpeg',.86),descriptor:descriptor(src),text:'',sure:''};
-      photos.push(p);busy=true;bar(.03);renderPhotos();render(false);renderRefs();update();status(T('Rozpoznaję tekst…'));
+      photos.push(p);busy=true;bar(.03);renderPhotos();renderRefs();analyse();render(false);update();status(T('Szukam napisu na części…'));
       const id=generation, alive=()=>id===generation&&active;
-      let failed=false;
-      const add=text=>{if(!alive())return true;p.text+='\n'+text;const sure=analyse();render(false);renderShops();return sure;};
+            const add=text=>{if(!alive())return true;p.text+='\n'+text;const sure=analyse();render(false);renderShops();return sure;};
       try{
         await loadModels();
         if(!alive())return;
@@ -174,23 +171,23 @@
         if(!sure){
           engine=new root.PakerLocalOCR(); await engine.init();
           if(!alive())return;
-          await root.PakerPartsOCR.read(full,{engine,enhance,clone,alive,onStep:bar,onText:(text,words)=>{
+          await root.PakerPartsOCR.read(full,{engine,enhance,clone,alive,quick:true,onStep:bar,onText:(text,words)=>{
             p.sure+='\n'+words.filter(w=>w.conf>=70).map(w=>w.text).join('\n');return add(text);
           }});
         }
-      }catch(_){failed=true;}
+      }catch(_){/* zostaje wyszukiwanie po wyglądzie i modelu */}
       finally{
         if(id===generation){
           if(engine)engine.close();engine=null;busy=false;bar(1);
           analyse();render(true);update();
-          status(failed&&!found.hits.length?T('Nie udało się odczytać zdjęcia.'):'');
-          if(root.matchMedia&&root.matchMedia('(max-width: 860px)').matches)setTimeout(()=>$('#partResultCard').scrollIntoView({behavior:'smooth',block:'start'}),60);
+          status(found.hits.length?'':T('Bez czytelnego napisu – rozpoznaj po wyglądzie albo porównaj w sklepie.'));
+          if(found.hits.length&&root.matchMedia&&root.matchMedia('(max-width: 860px)').matches)setTimeout(()=>$('#partResultCard').scrollIntoView({behavior:'smooth',block:'start'}),60);
         }
       }
     }
     async function loadPhoto(file){
       if(!active||busy||photos.length+loading>=4)return;
-      stopCamera();const id=generation;loading++;bar(.01);update();status(T('Rozpoznaję tekst…'));
+      stopCamera();const id=generation;loading++;bar(.01);update();status('');
       let im=null;
       try{im=await imageFromFile(file);}catch(_){if(id===generation)status(T('Nie udało się odczytać zdjęcia.'));}
       if(id!==generation)return;
@@ -238,7 +235,6 @@
     $('#partCam').onclick=camera;$('#partCamOff').onclick=stopCamera;$('#partStop').onclick=stop;
     $('#partShot').onclick=()=>{try{const v=$('#partVideo');if(!v.videoWidth||!v.videoHeight)return;const c=toCanvas(v,4000);stopCamera();addPhoto(c);}catch(_){status(T('Nie udało się odczytać zdjęcia.'));}};
     $('#partQuery').oninput=()=>{edited=true;renderShops();};$('#partType').onchange=renderShops;
-    $('#partGoogleImages').onclick=()=>{const q=P.searchText(type(),$('#partQuery').value);if(q)openUrl('https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q));};
     $('#partLens').onclick=lens;
     $('#partRefPick').onclick=()=>$('#partRefFile').click();$('#partRefFile').onchange=picked(loadRef);
     const drop=$('#partDrop');
@@ -253,6 +249,7 @@
     document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCamera();});
     window.addEventListener('pagehide',stop);
     render(false);update();
-    return { enter:()=>{active=true;update();loadModels();}, leave:()=>{stop();active=false;}, stop, pause:stopCamera };
+    return { enter:()=>{active=true;update();loadModels();}, leave:()=>{stop();active=false;}, stop, pause:stopCamera,
+      setPhone:m=>{phone=m||'';if(!edited&&!found.hits.length){$('#partQuery').value=phone;renderShops();}} };
   };
 })(window);

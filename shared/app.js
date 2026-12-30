@@ -56,10 +56,10 @@
           <p class="hint" id="hint"></p>
         </form>
         <div class="bigrow three">
-          <button class="btn big" id="btnCam"><span aria-hidden="true">📷</span>${T('Skanuj')}</button>
+          <button class="btn pri big" id="btnCam"><span aria-hidden="true">📷</span>${T('Zrób zdjęcie')}</button>
           <button class="btn big" id="btnPhoto"><span aria-hidden="true">🖼️</span>${T('Z galerii')}</button>
           <button class="btn big" id="btnPaste"><span aria-hidden="true">📋</span>${T('Wklej')}</button>
-          <input type="file" id="file" accept="image/*" hidden>
+          <input type="file" id="file" accept="image/*" hidden><input type="file" id="shotFile" accept="image/*" capture="environment" hidden>
         </div>
         <div class="vwrap" id="vwrap" hidden>
           <video id="vid" playsinline muted></video><div class="aim"></div>
@@ -275,6 +275,19 @@
     return null;
   }
 
+  /* Zdjęcie tyłu: z przodu telefony wyglądają tak samo, po tyle widać model. */
+  async function backImage(query) {
+    try {
+      const r = await getJSON('https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=30&gsrsearch=' + encodeURIComponent(query.replace(/^(Samsung|Xiaomi|Apple)\s+/i, '') + ' back filetype:bitmap') + '&prop=imageinfo&iiprop=url&iiurlwidth=480&format=json&formatversion=2&origin=*', 9000);
+      let best = null, top = 0;
+      for (const p of (r.query && r.query.pages) || []) {
+        const score = p.imageinfo ? C.backPhotoScore(query, p.title) : 0;
+        if (score > top) { top = score; best = p.imageinfo[0]; }
+      }
+      return best && { img: best.thumburl, imgFull: best.url, page: best.descriptionurl || '', back: true };
+    } catch (e) { return null; }
+  }
+
   /* ====================== wynik: wspólne kawałki ====================== */
   const SPEC_LABEL = {
     type: 'Typ', series: 'Seria', released: 'Premiera', os: 'System', soc: 'Układ (SoC)', cpu: 'Procesor', gpu: 'Grafika', memory: 'Pamięć RAM', storage: 'Pamięć wewnętrzna', card: 'Karta pamięci',
@@ -313,16 +326,22 @@
     const box = $('#wiki'); if (!box) return;
     box.innerHTML = `<div class="loading">${T('Pobieram opis i zdjęcie z Wikipedii…')}</div>`;
     let w = null;
+    const back = pc || C.containsIdentifier(query, activeIdentifier) ? Promise.resolve(null) : backImage(query);
     if (C.containsIdentifier(query, activeIdentifier) || /\d{14,}/.test(query.replace(/[\s-]/g, ''))) { box.textContent = T('Nie znalazłem opisu tego modelu w Wikipedii.'); return; }
     try { w = await wikiLookup(query, pc); } catch (e) { w = undefined; }
     if (my !== reqId) return;
     const photo = $('#photo');
-    let img = w && w.img ? { img: w.img, imgFull: w.imgFull, page: w.url } : null;
+    let img = await back;
+    if (!img && w && w.img) img = { img: w.img, imgFull: w.imgFull, page: w.url };
     if (!img) img = await commonsImage(query);
     if (my !== reqId) return;
     if (photo) {
       if (img && C.externalUrl(img.img) && C.externalUrl(img.imgFull || img.img)) { photo.innerHTML = `<a href="${esc(img.imgFull || img.img)}" target="_blank" rel="noopener noreferrer"><img src="${esc(img.img)}" alt="${esc(query)}" referrerpolicy="no-referrer"></a>`; photo.classList.add('has'); }
       else photo.innerHTML = '<span class="noimg">' + (pc ? '💻' : '📱') + '</span>';
+      if (!pc && !(img && img.back)) {
+        photo.insertAdjacentHTML('afterend', `<div class="backlink">${linkBtn(T('Zobacz tył telefonu'), 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(query + ' back'))}</div>`);
+        wireLinks(photo.parentElement.querySelector('.backlink'));
+      }
     }
     if (w === undefined) { box.innerHTML = `<p class="mut">${T('Brak połączenia z internetem – opis i zdjęcie pojawią się, gdy będzie sieć.')}</p>`; return; }
     if (!w) { box.innerHTML = `<p class="mut">${T('Nie znalazłem opisu tego modelu w Wikipedii.')}</p>` + (extra || ''); return; }
@@ -331,15 +350,50 @@
     const specs = (w.info && w.info.specs) || [];
     if (specs.length) h += kv(specs.map(([k, v]) => [T(SPEC_LABEL[k] || k), v]));
     if (!pc) h += `<p class="note">ℹ️ ${T('Aktualnej wersji oprogramowania nie da się odczytać z samego IMEI. Na telefonie: Ustawienia → Informacje o telefonie → Informacje o oprogramowaniu. Wyżej: system, z którym model był sprzedawany, i najnowszy, jaki dostał.')}</p>`;
-    h += `<p class="src">${T('Źródło')}: <a href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">Wikipedia – ${esc(w.title)}</a> (CC BY-SA)` + (img ? ` · ${T('Zdjęcie')}: Wikimedia Commons` : '') + '</p>';
+    h += `<p class="src">${T('Źródło')}: <a href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">Wikipedia – ${esc(w.title)}</a> (CC BY-SA)` + (img ? ` · ${T('Zdjęcie')}: ` + (img.back && C.externalUrl(img.page) ? `<a href="${esc(img.page)}" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>` : 'Wikimedia Commons') : '') + '</p>';
     box.innerHTML = h + (extra || '');
     wireLinks(box);
   }
 
   /* ====================== telefon ====================== */
   const fmtImei = (s) => s.slice(0, 2) + ' ' + s.slice(2, 8) + ' ' + s.slice(8, 14) + ' ' + s.slice(14);
+  /* Części do sprawdzonego telefonu: ten sam model trafia do zakładki „Część”. */
+  function partsBox(code, name) {
+    const q = /^SM-/i.test(code) ? code.split('/')[0] : name, shops = window.PakerPartsCore.shopLinks('all', q);
+    if (partsUI) partsUI.setPhone(q);
+    if (!shops.length) return '';
+    return sect(T('Części do tego telefonu'), `<div class="partShops">${shops.map((s) => `<button class="btn ext" data-url="${esc(s.url)}">${esc(s.name)} ↗</button>`).join('')}</div><button class="btn wide" data-findpart>🔎 ${T('Rozpoznaj część ze zdjęcia')}</button>`, 'parts');
+  }
+  function wireParts(root) { const b = root.querySelector('[data-findpart]'); if (b) b.onclick = () => { setTab('parts'); scrollTo(0, 0); }; }
+  let modelsReady = null;
+  const loadModels = () => modelsReady || (modelsReady = getJSON('tac/models.json', 15000).catch(() => { modelsReady = null; return null; }));
+  /* Symbol telefonu (np. SM-A326B) zamiast IMEI: ten sam opis i zdjęcie, bez danych o konkretnym egzemplarzu. */
+  function showModel(code, name) {
+    const my = ++reqId; activeIdentifier = '';
+    const brand = name.split(' ')[0], res = $('#res'), sr = /^SM-/i.test(code) ? C.samsungRegion(code) : null;
+    $('#numberMain').classList.add('hasres');
+    res.innerHTML = `<div class="hero"><div class="photo" id="photo"><span class="noimg spin">📱</span></div><div class="htxt"><h3 id="mName">${esc(name)}</h3><div class="chips"><span class="chip">${esc(code)}</span></div>
+      <div class="alert ok">${T('Model odczytany z symbolu, bez numeru IMEI.')}</div></div></div>`
+      + sect(T('Model'), kv([[T('Model'), name], [T('Oznaczenie'), code], sr && sr.region ? [T('Rynek (wersja)'), REGION_LABEL[sr.region] ? REGION_LABEL[sr.region]() : sr.region] : null]))
+      + partsBox(code, name)
+      + sect(T('Opis i parametry'), '<div id="wiki"></div>')
+      + sect(T('Sprawdź też'), `<div class="row">${linkBtn(T('Pełna specyfikacja (GSMArena)'), 'https://www.gsmarena.com/results.php3?sQuickSearch=yes&sName=' + encodeURIComponent(name.replace(/^Apple\s+/i, '')))}</div>`)
+      + sect(T('Sterowniki i oprogramowanie'), `<div class="row">${C.phoneDriverLinks(brand).map((l) => linkBtn(T(l.label), l.url, '')).join('')}</div>`);
+    wireLinks(res); wireParts(res); res.append(forumBox(name, brand));
+    fillWiki(name, my, false); toResult();
+  }
+  async function modelFrom(text) {
+    if (!/[A-Z]/i.test(text)) return null;
+    const h = window.PakerPartsCore.identify(text, await loadModels()).hits.find((x) => x.type === 'model');
+    return h ? { code: h.code, name: h.models[0], n: h.n } : null;
+  }
   async function checkPhone(raw) {
     const my = ++reqId;
+    if (/[A-Z]/i.test(raw) && !/IMEI/i.test(raw)) {
+      const m = await modelFrom(raw);
+      if (my !== reqId) return;
+      if (m) { showModel(m.code, m.name); return; }
+    }
     const p = C.parseImei(raw);
     activeIdentifier = p.imei;
     const res = $('#res');
@@ -394,7 +448,7 @@
       name = s.name; brand = s.brand;
       $('#mName').textContent = name;
       const chips = [s.brand, s.year, s.code].filter(Boolean).map((x) => `<span class="chip">${esc(x)}</span>`).join('');
-      $('#mChips').innerHTML = chips;
+      $('#mChips').innerHTML = chips; $('#mChips').dataset.code = s.code || '';
       const sr = /^SM-/i.test(s.code) ? C.samsungRegion(s.code) : null;
       const cc = C.brandCountry(s.brand) || C.brandCountry(t.brand);
       const rows = [
@@ -411,6 +465,7 @@
       if (t.learned) $('#forget').onclick = () => { const L = store.get('learned', {}); delete L[p.tac]; store.set('learned', L); checkPhone(p.imei); };
     }
     $('#mdl').insertAdjacentHTML('beforeend', databaseNote() + '<p class="note">' + esc(T('Zgodność sumy kontrolnej i TAC nie potwierdza autentyczności ani legalności urządzenia.')) + '</p>');
+    if (name) { $('#mdl').insertAdjacentHTML('beforeend', partsBox($('#mChips').dataset.code || '', name)); wireLinks($('#mdl')); wireParts($('#mdl')); }
     // linki
     const q = name && !C.containsIdentifier(name, p.imei) && !/\d{14,}/.test(name.replace(/[\s-]/g,'')) ? name : '';
     const links = p.ok && !p.test && !p.added ? [linkBtn(T('Blokada i kradzież (imei.info)'), 'https://www.imei.info/?imei=' + p.imei, '')] : [];
@@ -475,12 +530,13 @@
     if (q) fillWiki((vName && !new RegExp('^' + vName.split(' ')[0], 'i').test(q) ? vName.split(' ')[0] + ' ' : '') + q, my, true);
   }
 
+  function toResult() { if (matchMedia('(max-width: 860px)').matches) setTimeout(() => $('#numberMain .right').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }
   function check() {
     const v = $('#num').value.trim();
     if (!v) { $('#num').focus(); return; }
     $('#numberMain').classList.add('hasres');
     if (tab === 'phone') checkPhone(v); else checkPc(v);
-    if (matchMedia('(max-width: 860px)').matches) setTimeout(() => $('#numberMain .right').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    toResult();
   }
   $('#form').onsubmit = (e) => { e.preventDefault(); check(); };
   vendorSel.onchange = () => { if ($('#num').value.trim()) check(); };
@@ -637,7 +693,7 @@
     return o;
   }
 
-  const emptyFound = () => ({ imeis: [], serials: [], models: [] });
+  const emptyFound = () => ({ imeis: [], serials: [], models: [], text: '', model: null });
   function mergeFound(found, ex) {
     for (const x of ex.imeis) {
       const old = found.imeis.find(y => y.value === x.value);
@@ -673,35 +729,53 @@
     const found = emptyFound();
     let barcodeFailed = false;
     try {
-      const codes = await findCodes(canvas, quick);
-      for (const c of codes) mergeFound(found, C.scanCode(c));
+      let codes = await findCodes(quick ? canvas : toCanvas(canvas, 2200), quick);
+      if (!quick && !codes.length && canvas.width > 2200) codes = await findCodes(canvas, true); // mała naklejka na dużym zdjęciu
+      for (const c of codes) { mergeFound(found, C.scanCode(c)); found.text += '\n' + c; }
     } catch (e) { barcodeFailed = true; }
     if (!alive(ctx)) return found;
-    // OCR also runs when a barcode was found, to see IMEI2 / S/N labels and
-    // avoid treating a product code as a serial number without confirmation.
+    // IMEI z kodu kreskowego lub QR ma sumę kontrolną – nie ma na co czekać.
+    if (!quick && ctx.tab === 'phone' && found.imeis.length) return found;
     const base = toCanvas(canvas, quick ? 1100 : 2000);
     if (quick && ctx.frame % 3 !== 0 && unclear(base) && !choices(found, ctx.tab).length) return found;
     ocrMsg(T('Rozpoznaję tekst…'));
+    // Symbol telefonu zastępuje IMEI, gdy dwa przebiegi przeczytały go tak samo.
+    const enough = async (last) => {
+      if (choices(found, ctx.tab).length) return true;
+      if (quick || ctx.tab !== 'phone') return false;
+      const m = await modelFrom(found.text);
+      if (m && (last || m.n >= 2)) { found.model = m; return true; }
+      return false;
+    };
+    const add = (text) => { mergeFound(found, C.extractIds(text)); found.text += '\n' + text; };
     try {
       await ctx.engine.init();
       if (!alive(ctx)) return found;
-      // A raw/contrast pass first, then alternate polarity and crop passes
-      // for engravings; for live, alternate the enhancement each frame.
-      const passes = quick ? [() => preprocess(clone(base)), () => enhance(clone(base), ctx.frame % 2 === 0, 1)] : [
-        () => clone(base), () => preprocess(clone(base)), () => enhance(clone(base), false, 1),
-        () => enhance(clone(base), true, 1), () => crop(base, 0, 0, base.width, base.height, true),
-      ];
-      if (!quick) for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) {
-        passes.push(() => enhance(tile(base, tx, ty, 2, 2, 1.5), false, 1));
-        passes.push(() => enhance(tile(base, tx, ty, 2, 2, 1.5), true, 1));
-      }
-      for (let i = 0; i < passes.length; i++) {
-        if (!alive(ctx)) return found;
-        if (!quick) ocrMsg(T('Rozpoznaję tekst…') + ' (' + (i + 1) + '/' + passes.length + ')');
-        const r = await ctx.engine.recognize(passes[i]());
-        if (!alive(ctx)) return found;
-        mergeFound(found, C.extractIds(r.text || ''));
-        if (choices(found, ctx.tab).length && (quick || i >= 1)) break;
+      const run = async (passes, from) => {
+        for (let i = 0; i < passes.length; i++) {
+          if (!alive(ctx)) return true;
+          const r = await ctx.engine.recognize(passes[i]());
+          if (!alive(ctx)) return true;
+          add(r.text || '');
+          if ((quick || i + from >= 1) && await enough(false)) return true;
+        }
+        return false;
+      };
+      if (quick) { await run([() => preprocess(clone(base)), () => enhance(clone(base), ctx.frame % 2 === 0, 1)], 0); }
+      else {
+        // 1) prosto ze zdjęcia, 2) z prostowaniem, obracaniem i powiększeniem miejsca z napisem, 3) wycinki – grawer.
+        let done = await run([() => clone(base), () => preprocess(clone(base))], 0);
+        if (!done && alive(ctx)) {
+          if (ctx.tab === 'phone') await loadModels();
+          let ok = false;
+          await window.PakerPartsOCR.read(canvas, { engine: ctx.engine, enhance, clone, alive: () => alive(ctx), onStep: setBar, onText: (text) => { add(text); return (ok = choices(found, ctx.tab).length > 0); } });
+          done = !alive(ctx) || ok || await enough(true);
+        }
+        if (!done) {
+          const passes = [];
+          for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) passes.push(() => enhance(tile(base, tx, ty, 2, 2, 1.5), true, 1), () => enhance(tile(base, tx, ty, 2, 2, 1.5), false, 1));
+          await run(passes, 1);
+        }
       }
     } catch (e) {
       // Keep genuine barcode results but disclose an incomplete OCR search.
@@ -715,8 +789,8 @@
   async function processImage(ctx, src) {
     try {
       if (!alive(ctx)) return;
-      const canvas = toCanvas(src, 2200);
-      $('#ocrImg').src = canvas.toDataURL('image/jpeg', 0.6); $('#ocrImg').hidden = false;
+      const canvas = toCanvas(src, 4000);
+      $('#ocrImg').src = toCanvas(canvas, 900).toDataURL('image/jpeg', 0.7); $('#ocrImg').hidden = false;
       setBar(0.03); ocrMsg(T('Szukam kodów kreskowych…'));
       const found = await recognize(ctx, canvas, false);
       if (!alive(ctx)) return;
@@ -730,36 +804,38 @@
     f.imeis.forEach(x => items.push({ t: 'phone', v: x.value, l: x.label || 'IMEI' }));
     const KIND = { sn: 'S/N', mtm: 'MTM', pn: 'P/N', code: T('kod kreskowy') };
     f.serials.sort((a, b) => Number(b.kind === 'sn') - Number(a.kind === 'sn')).forEach(x => items.push({ t: 'pc', v: x.value, l: KIND[x.kind] || 'S/N', kind: x.kind }));
+    if (tab === 'phone' && !f.imeis.length && f.model) { $('#cands').innerHTML = ''; ocrMsg(T('Odczytano. Model poniżej.')); $('#num').value = f.model.code; showModel(f.model.code, f.model.name); return; }
     if (!items.length) { ocrMsg(T('Nie znalazłem numeru na zdjęciu. Zrób ostrzejsze zdjęcie z bliska, prosto, bez odblasków – albo wpisz numer ręcznie.') + ' ' + T('Przy wygrawerowanym numerze oświetl telefon z boku i zrób zdjęcie z bliska.')); return; }
-    ocrMsg((f.partial ? T('Nie udało się odczytać zdjęcia.') + ' ' : '') + T('Wybierz numer, sprawdź i popraw go w polu, a następnie naciśnij Sprawdź.'));
+    // Jeden numer albo dwa IMEI tego samego telefonu: sprawdzamy od razu. Różne numery: wybór należy do użytkownika.
+    const best = choices(f, tab);
+    const auto = tab === 'phone' ? best.length > 0 && best.every(x => x.value.slice(0, 8) === best[0].value.slice(0, 8)) : best.length === 1 && best[0].kind === 'sn';
+    ocrMsg(auto ? T('Odczytano. Model poniżej.') : T('Znalazłem kilka numerów. Dotknij tego, który chcesz sprawdzić.'));
     $('#cands').innerHTML = items.map((x, i) => `<button class="cand${x.t === tab ? '' : ' other'}" data-i="${i}"><small>${esc(x.l)}</small>${esc(x.v)}</button>`).join('')
       + (f.models.length ? `<div class="mut small">${T('Model z naklejki')}: ${f.models.map(m => `<button class="lnk" data-m="${esc(m)}">${esc(m)}</button>`).join(', ')}</div>` : '');
     $('#cands').querySelectorAll('.cand').forEach(b => {
-      b.onclick = () => { const x = items[+b.dataset.i]; if (x.t !== tab) setTab(x.t); $('#num').value = x.v; if (x.kind === 'mtm') vendorSel.value = 'lenovo'; $('#num').focus(); };
+      b.onclick = () => { const x = items[+b.dataset.i]; if (x.t !== tab) setTab(x.t); $('#num').value = x.v; if (x.kind === 'mtm') vendorSel.value = 'lenovo'; check(); };
     });
     $('#cands').querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { if (tab !== 'pc') setTab('pc'); $('#model').value = b.dataset.m; }; });
-    // Prefill only an unambiguous candidate; checking/history/network requires
-    // an explicit user action, even for a stable live result.
-    const best = choices(f, tab);
-    if (best.length === 1) $('#num').value = best[0].value;
+    if (auto) { $('#num').value = best[0].value; check(); }
   }
   function loadFile(file) {
     if (!file) return;
     camOff();
     const ctx = startScan();
     const bad = () => { if (alive(ctx)) { ctx.engine.close(); scan = null; ocrMsg(T('To nie jest obraz.') + ' ' + T('Spróbuj ponownie lub wpisz numer ręcznie.')); } };
-    if ((file.type && file.type !== 'application/octet-stream' && !/^image\//.test(file.type)) || !file.size || file.size > 25 * 1024 * 1024) { bad(); return; }
+    if ((file.type && file.type !== 'application/octet-stream' && !/^image\//.test(file.type)) || !file.size || file.size > 40 * 1024 * 1024) { bad(); return; }
     ocrMsg(T('Rozpoznaję tekst…'));
     const img = new Image(), url = URL.createObjectURL(file);
     const timer = setTimeout(() => { ctx.cleanup(); bad(); }, 15000);
     ctx.cleanup = () => { clearTimeout(timer); URL.revokeObjectURL(url); img.onload = img.onerror = null; };
-    img.onload = () => { ctx.cleanup(); if (!img.naturalWidth || img.naturalWidth * img.naturalHeight > 40_000_000) { bad(); return; } processImage(ctx, img); };
+    img.onload = () => { ctx.cleanup(); if (!img.naturalWidth || img.naturalWidth * img.naturalHeight > 110_000_000) { bad(); return; } processImage(ctx, img); };
     img.onerror = () => { ctx.cleanup(); bad(); };
     img.src = url;
   }
   // Gallery/file selection must be available on touch devices as well.
   $('#btnPhoto').onclick = () => { camOff(); $('#file').click(); };
   $('#file').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
+  $('#shotFile').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
   $('#btnPaste').onclick = async () => {
     try {
       if (navigator.clipboard && navigator.clipboard.read) {
@@ -860,7 +936,9 @@
       ocrMsg((e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? T('Brak uprawnień do kamery.') : T('Nie udało się włączyć kamery.')) + ' ' + T('Spróbuj ponownie lub wpisz numer ręcznie.'));
     }
   }
-  $('#btnCam').onclick = () => (stream || opening ? camOff() : camOn());
+  // Na telefonie zdjęcie robi aplikacja aparatu; podgląd na żywo zostaje dla kamery w komputerze.
+  const touch = (android || matchMedia('(pointer: coarse)').matches) && !(android && window.PakerAndroid.hasCamera && !window.PakerAndroid.hasCamera());
+  $('#btnCam').onclick = () => { if (touch) { camOff(); $('#shotFile').click(); } else if (stream || opening) camOff(); else camOn(); };
   $('#btnCamOff').onclick = camOff;
   $('#btnShot').onclick = () => {
     const v = $('#vid'); if (!v.videoWidth || !v.videoHeight || v.readyState < 2) { toast(T('Spróbuj ponownie lub wpisz numer ręcznie.')); return; }

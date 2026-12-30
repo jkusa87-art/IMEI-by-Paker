@@ -44,12 +44,15 @@ test('battery table is well formed',()=>{
   assert.ok(D.batteries.size>250);
   for(const [code,b] of D.batteries){assert.match(code,/^[A-Z0-9-]{4,14}$/,code);assert.ok(b.models.length&&b.models.every(m=>m&&m.length<40),code);}
 });
-test('exactly three scoped shop searches and safe URL encoding',()=>{
-  const links=P.shopLinks('charging','SM-A525F & USB');
+test('three shop searches with short model names and safe URL encoding',()=>{
+  const links=P.shopLinks('charging','SM-A326B/DS');
   assert.deepEqual(links.map(s=>s.host),['gsmok.pl','parts-store.pl','gsm-club.pl']);
-  for(const s of links){const u=new URL(s.url);assert.equal(u.hostname,'www.google.com');assert.ok(u.searchParams.get('q').startsWith('site:'+s.host+' '));assert.match(u.searchParams.get('q'),/SM-A525F & USB/);}
+  for(const s of links){const u=new URL(s.url);assert.equal(u.protocol,'https:');assert.equal(u.hostname,s.host);assert.ok([...u.searchParams.values()].includes('A326 ładowania'));}
+  assert.ok([...new URL(P.shopLinks('all','X & Y=1')[1].url).searchParams.values()].includes('X & Y=1'));
   assert.deepEqual(P.shopLinks('charging',''),[]);
-  assert.equal(P.searchText('battery','BN59'),'BN59 bateria');
+  assert.equal(P.searchText('battery','BN59'),'BN59');
+  assert.equal(P.searchText('screen','Xiaomi Redmi Note 10'),'Redmi Note 10 wyświetlacz');
+  assert.equal(P.searchText('back','Apple iPhone 13'),'iPhone 13 klapka');
 });
 function board(kind, rotation=0,size=96){
   const n=size, a=new Uint8ClampedArray(n*n*4);

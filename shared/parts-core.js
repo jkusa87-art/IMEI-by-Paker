@@ -26,17 +26,26 @@
     if (q.length > 100 || /[\x00-\x1f<>@]|https?:|\b(?:imei\d*|imsi|iccid|meid|serial(?:\s*number)?|s\s*\/\s*n|sn|mac)\b|\d{11,}/i.test(q.replace(/(\d)[\s.-]+(?=\d)/g,'$1'))) return null;
     return q;
   }
-  const SHOP_TYPES = {all:'część telefon',charging:'płytka ładowania',board:'płyta główna',flex:'taśma flex',battery:'bateria',back:'klapka obudowa',screen:'wyświetlacz',camera:'moduł aparatu',laptop:'część laptop'};
-  const SHOPS = [{name:'GSMOK',host:'gsmok.pl'},{name:'Parts-Store',host:'parts-store.pl'},{name:'GSM-CLUB',host:'gsm-club.pl'}];
-  /* Sam kod wystarcza; do nazwy modelu dopisujemy rodzaj części. */
+  const TYPE_WORD = {all:'',charging:'ładowania',board:'płyta',flex:'taśma',battery:'bateria',back:'klapka',screen:'wyświetlacz',camera:'kamera',speaker:'głośnik',sim:'sim',laptop:''};
+  const enc = encodeURIComponent;
+  // Wyszukiwarki samych sklepów: tam są zdjęcia części, ceny i stany. Otwiera je użytkownik; program ich nie pobiera.
+  const SHOPS = [
+    {name:'GSMOK',host:'gsmok.pl',find:q=>'https://gsmok.pl/search?search_phrase='+enc(q)+'&submit_search=Szukaj'},
+    {name:'Parts-Store',host:'parts-store.pl',find:q=>'https://parts-store.pl/search.php?text='+enc(q)},
+    {name:'GSM-CLUB',host:'gsm-club.pl',find:q=>'https://gsm-club.pl/szukaj?controller=search&search_query='+enc(q)}
+  ];
+  /* Sklepy opisują części krótkim symbolem („A326”) albo nazwą („Redmi Note 10”). Kod części wystarcza sam. */
   function searchText(type, text) {
     const q=safeQuery(text);
-    if(!q || !Object.prototype.hasOwnProperty.call(SHOP_TYPES,type)) return '';
-    return /^[A-Za-z0-9._/-]+$/.test(q)&&/\d/.test(q)&&type!=='battery'?q:q+' '+SHOP_TYPES[type];
+    if(!q || !Object.prototype.hasOwnProperty.call(TYPE_WORD,type)) return '';
+    const sm=/^(?:Samsung\s+)?(?:SM-)?([A-Z]\d{3})[A-Z]?\d?(?:\/DS)?$/i.exec(q);
+    const model=sm?sm[1].toUpperCase():q.replace(/^(?:Samsung(?:\s+Galaxy)?|Xiaomi(?=\s+(?:Redmi|Poco|Mi))|Apple)\s+/i,'');
+    const isCode=!sm&&/^[A-Za-z0-9._/-]+$/.test(q)&&/\d/.test(q)&&q.length>3&&!/^(?:iphone|redmi|poco)/i.test(q);
+    return isCode||!TYPE_WORD[type]?model:model+' '+TYPE_WORD[type];
   }
   function shopLinks(type, text) {
     const term=searchText(type,text);
-    return term?SHOPS.map(s=>({...s,url:'https://www.google.com/search?q='+encodeURIComponent('site:'+s.host+' '+term)})):[];
+    return term?SHOPS.map(s=>({name:s.name,host:s.host,term,url:s.find(term)})):[];
   }
   /* ---------- odczytany napis -> co to za część ----------
      OCR myli podobne znaki, więc kod porównujemy też po sprowadzeniu ich do wspólnej postaci;

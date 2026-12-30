@@ -37,7 +37,8 @@ def submit(page, png):
 
 def wait_value(page, expected, timeout=60000):
     expect(page.locator('#num')).to_have_value(expected, timeout=timeout)
-    expect(page.locator('#ocrMsg')).to_contain_text('Wybierz numer', timeout=timeout)
+    expect(page.locator('#ocrMsg')).to_contain_text('Odczytano', timeout=timeout)
+    expect(page.locator('#res .empty')).to_have_count(0)  # wynik pojawia się bez naciskania „Sprawdź”
 
 server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
 Thread(target=server.serve_forever, daemon=True).start()
@@ -56,19 +57,19 @@ try:
         page = ctx.new_page()
         page.add_init_script('Object.defineProperty(window, "BarcodeDetector", {value:undefined});')
         page.goto(base)
-        # Actual pixel OCR from a file, no barcode, checks user confirmation.
+        # Actual pixel OCR from a file, no barcode, result opens by itself.
         submit(page, picture(['IMEI 1: 00 123456 789012 8']))
         wait_value(page,A)
-        assert page.locator('#res .empty').count() == 1, 'No automatic check'
+        expect(page.locator('#res')).to_contain_text('numer testowy')
         assert page.evaluate('localStorage.getItem("paker-imei-hist")') is None
-        # Two candidates must not silently overwrite; click chooses editable field only.
+        # Two different phones: the user chooses, one tap checks.
         page.locator('#num').fill('')
         submit(page, picture(['IMEI1: '+A,'IMEI2: '+B]))
         expect(page.locator('#cands .cand')).to_have_count(2,timeout=60000)
         expect(page.locator('#num')).to_have_value('')
         page.locator('#cands .cand',has_text=B).click()
         expect(page.locator('#num')).to_have_value(B)
-        assert page.locator('#res .empty').count()==1
+        expect(page.locator('#res')).to_contain_text('00 987654')
         # Light characters on a dark surface; label and serial are distinct.
         page.locator('#tabPc').click(); submit(page,picture(['S/N: '+SN],dark=True)); wait_value(page,SN)
         # Force missing model: 5.1.1 upstream hangs at model reject; our owned worker recovers.
@@ -85,6 +86,22 @@ try:
         }''' % repr(B))
         import base64
         page.locator('#num').fill(''); submit(page,base64.b64decode(qr)); wait_value(page,B)
+        # Symbol telefonu zamiast IMEI, na zdjęciu obróconym o 90°.
+        from PIL import Image as I
+        sym=I.open(BytesIO(picture(['SAMSUNG','Model: SM-A326B/DS','Made in Vietnam']))).rotate(90,expand=True); o=BytesIO(); sym.save(o,format='PNG')
+        page.locator('#num').fill(''); submit(page,o.getvalue()); wait_value(page,'SM-A326B',120000)
+        expect(page.locator('#mName')).to_have_text('Samsung Galaxy A32 5G')
+        # Bez zdjęcia tyłu w Wikimedia jest odnośnik; ze zdjęciem pokazuje się właśnie tył.
+        expect(page.locator('.backlink')).to_contain_text('Zobacz tył telefonu',timeout=20000)
+        root='https://upload.wikimedia.org/wikipedia/commons/'
+        def commons(r):
+            page_=lambda t,f:{'title':'File:'+t,'imageinfo':[{'url':root+f,'thumburl':root+f,'descriptionurl':'https://commons.wikimedia.org/wiki/File:'+f}]}
+            r.fulfill(json={'query':{'pages':[page_('Samsung Galaxy A32 5G front.jpg','front.jpg'),page_('Back of the Samsung Galaxy A32.jpg','a32-4g.jpg'),page_('Samsung Galaxy A32 5G back.jpg','back.jpg')]}},headers={'Access-Control-Allow-Origin':'*'})
+        page.route('https://commons.wikimedia.org/**',commons)
+        page.locator('#num').fill('SM-A326B'); page.locator('#form button[type=submit]').click()
+        expect(page.locator('#photo img')).to_have_attribute('src',root+'back.jpg',timeout=20000)
+        expect(page.locator('.backlink')).to_have_count(0)
+        page.unroute('https://commons.wikimedia.org/**')
         # A corrupt file must show an error and permit another try.
         submit(page,b'not an image'); expect(page.locator('#ocrMsg')).to_contain_text('To nie jest obraz.',timeout=10000)
         print('PASS: photo OCR, dual identifiers, label, missing model retry, barcode and corrupted file',flush=True)
@@ -117,7 +134,7 @@ try:
         page.locator('#btnCamOff').click(); expect(page.locator('#vwrap')).to_be_hidden()
         assert page.evaluate('testStream.getTracks().every(t=>t.readyState==="ended")')
         expect(page.locator('#num')).to_have_value('')
-        # No URL contains a scanned identifier; results were never submitted.
+        # No URL contains a scanned identifier; results stay local.
         assert all(A not in x and B not in x and SN not in x for x in requested)
         assert page.evaluate('localStorage.getItem("paker-imei-hist")') is None
         page.evaluate('() => { navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException("denied","NotAllowedError")}; return true; }')

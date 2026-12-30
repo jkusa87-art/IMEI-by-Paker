@@ -577,8 +577,26 @@
     return hit / Math.max(t.length, 1);
   }
 
+  /* Czy to zdjęcie pokazuje tył dokładnie tego modelu? 0 = nie; więcej = lepsze.
+     Tył różni się między A32 i A32 5G czy Note 10 i Note 10 Pro, więc obce słowo z nazwy modelu wyklucza zdjęcie. */
+  const LINE = /^(pro|plus|ultra|max|lite|mini|fe|se|neo|prime|edge|fold|flip|note|tab|active|xl|play|power|fusion|turbo|youth|gt|5g|4g|lte)$/;
+  function backPhotoScore(query, title) {
+    const words = (x) => String(x).toLowerCase().replace(/^file:|\.(jpe?g|png|webp)$/g, '').replace(/\(\d{1,2}\)/g, ' ').replace(/([a-z0-9])\+/g, '$1 plus').split(/[^a-z0-9ąćęłńóśźżäöüßéè]+/).filter(Boolean);
+    const t = words(title.replace(/(back|rear)[ _-]\d(?=\.\w+$)/i, '$1'));
+    if (!t.some((w) => /^(back|backs|backside|rear|rückseite|hinten|arrière|trasera|retro|tył|zadní)$/.test(w))) return 0;
+    if (t.some((w) => /^(cover|case|box|battery|open|opened|lens|lenses|logo|teardown|broken|cracked|without|wrapper|label|sticker)$/.test(w))) return 0;
+    const brand = /^(samsung|galaxy|apple|xiaomi|huawei|honor|motorola|google|oppo|realme|oneplus|vivo|sony|nokia|hmd|smartphone|phone|dual|sim|ds)$/;
+    const flagship = /\b(s\d{1,2}|iphone|pixel|z)\b/i.test(query); // tu „5G” w nazwie nie oznacza innego telefonu
+    const q = words(query).filter((w) => !brand.test(w) && !(flagship && /^[45]g$/.test(w)));
+    if (!q.length || !q.every((w) => t.includes(w))) return 0;
+    const extra = t.filter((w) => !q.includes(w) && !brand.test(w));
+    if (extra.some((w) => LINE.test(w) && !(flagship && /^[45]g$/.test(w)))) return 0;
+    if (extra.some((w) => /\d/.test(w) && !/^(\d{6,}[a-z]?|20[2-9]\d|\d{1,3}(gb|mp)|sm|[a-z]\d{3}[a-z]\w?)$/.test(w))) return 0;
+    return q.length / t.length;
+  }
+
   return {
-    maskId, tacRecord, externalUrl, containsIdentifier,
+    backPhotoScore, maskId, tacRecord, externalUrl, containsIdentifier,
     luhnDigit, luhnOk, parseImei, RBI, parseSpecs, nice, samsungRegion, brandCountry,
     guessVendor, decodeSerial, decodeApple, decodeHp, decodeDell, vendorLinks, driverLinks, forumLinks, phoneDriverLinks, VENDORS, isLenovoMtm, weekDate,
     extractIds, scanCode, classifyCode,

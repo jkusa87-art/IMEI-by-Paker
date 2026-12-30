@@ -5,7 +5,6 @@ import android.app.Instrumentation
 import android.content.ContentValues
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -67,7 +66,7 @@ class ScannerWebViewTest {
         }
     }
 
-    @Test fun chooserOcrLiveAndBack() {
+    @Test fun chooserAndCameraOpenResult() {
         val context = instrumentation.targetContext
         val resolver = context.contentResolver
         // Fail early if Android packaged the language model under a different
@@ -117,32 +116,31 @@ class ScannerWebViewTest {
                     waitFor(scenario,"document.getElementById('num').value === '$a'")
                     assertTrue("native chooser invoked", monitor.hits > 0)
                 } finally { instrumentation.removeMonitor(monitor) }
-                assertEquals("true", eval(scenario,"!!document.querySelector('#res .empty') && localStorage.getItem('paker-imei-hist') === null"))
-                // Real live OCR via canvas video stream; no physical camera claim.
-                eval(scenario,"""
-                    (() => {
-                      document.getElementById('num').value='';
-                      const c=document.createElement('canvas'); c.width=1280; c.height=720;
-                      const g=c.getContext('2d'); g.fillStyle='white'; g.fillRect(0,0,1280,720);
-                      g.fillStyle='black'; g.font='bold 54px monospace'; g.fillText('IMEI: $b', 245,380);
-                      window.fixtureCanvas=c; window.fixtureStream=c.captureStream(10);
-                      navigator.mediaDevices.getUserMedia=async()=>window.fixtureStream;
-                      document.getElementById('btnCam').click(); return true;
-                    })()
-                """.trimIndent())
-                waitFor(scenario,"document.getElementById('num').value === '$b' && document.getElementById('vwrap').hidden")
-                assertEquals("true", eval(scenario,"fixtureStream.getTracks().every(t=>t.readyState==='ended')"))
-                eval(scenario,"""
-                    window.fixtureCanvas.getContext('2d').fillRect(0,0,1280,720);
-                    window.fixtureStream=fixtureCanvas.captureStream(10);
-                    document.getElementById('btnCam').click(); true
-                """.trimIndent())
-                waitFor(scenario,"!document.getElementById('vwrap').hidden")
-                scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
-                waitFor(scenario,"innerWidth > innerHeight")
-                scenario.onActivity { it.onBackPressed() }
-                waitFor(scenario,"document.getElementById('vwrap').hidden && fixtureStream.getTracks().every(t=>t.readyState==='ended')")
-                assertEquals("true", eval(scenario,"!!document.querySelector('#res .empty') && localStorage.getItem('paker-imei-hist') === null"))
+                // Wynik otwiera się sam, bez „Sprawdź”; historia zostaje wyłączona.
+                waitFor(scenario, "!document.querySelector('#res .empty') && document.getElementById('numberMain').classList.contains('hasres')")
+                assertEquals("true", eval(scenario, "localStorage.getItem('paker-imei-hist') === null"))
+                // „Zrób zdjęcie”: aplikacja aparatu zapisuje plik pod podanym adresem, a program czyta z niego numer.
+                instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.CAMERA)
+                eval(scenario, "document.getElementById('num').value=''; scrollTo(0,0); true")
+                val camera = object : Instrumentation.ActivityMonitor() {
+                    override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                        if (intent.action != MediaStore.ACTION_IMAGE_CAPTURE) return null
+                        @Suppress("DEPRECATION") val out = intent.getParcelableExtra<android.net.Uri>(MediaStore.EXTRA_OUTPUT)!!
+                        val shot = Bitmap.createBitmap(1250, 340, Bitmap.Config.ARGB_8888)
+                        Canvas(shot).apply {
+                            drawColor(Color.WHITE)
+                            drawText("IMEI: $b", 40f, 130f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 58f; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) })
+                        }
+                        context.contentResolver.openOutputStream(out)!!.use { shot.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+                        return Instrumentation.ActivityResult(Activity.RESULT_OK, null)
+                    }
+                }
+                instrumentation.addMonitor(camera)
+                try {
+                    Thread.sleep(800)
+                    tap(scenario, "btnCam")
+                    waitFor(scenario, "document.getElementById('num').value === '$b'")
+                } finally { instrumentation.removeMonitor(camera) }
             }
         } finally { resolver.delete(uri, null, null) }
     }

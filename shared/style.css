@@ -241,3 +241,5 @@ input:focus,select:focus{outline:2px solid var(--acc2);outline-offset:0;border-c
 .partResult{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:start;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;overflow-wrap:anywhere}
 .partResult img{width:86px;height:86px;object-fit:contain;border-radius:6px;background:var(--bg)}
 .partScore{color:var(--mut);font-size:12px;margin:5px 0}
+.backlink{margin-top:-6px}@media(min-width:861px){.hero{flex-wrap:wrap}.backlink{order:3;width:100%;margin-top:0}}
+.partFind.first{border-top:0;margin-top:0;padding-top:0}.partHit+.partFind.first,.note+.partFind.first{margin-top:14px}#parts .partShops{margin-bottom:10px}

@@ -55,6 +55,15 @@ try:
         def add(data):
             page.locator('#partFile').set_input_files({'name': 'part.jpg', 'mimeType': 'image/jpeg', 'buffer': data})
             expect(page.locator('#partWork')).to_be_visible()
+        # Po zdjęciu od razu są Lens i sklepy; model przychodzi ze sprawdzonego telefonu.
+        page.locator('#tabPhone').click(); page.locator('#num').fill('SM-A326B'); page.locator('#form button[type=submit]').click()
+        expect(page.locator('#mName')).to_have_text('Samsung Galaxy A32 5G'); page.locator('[data-findpart]').click()
+        add(BLANK)
+        expect(page.locator('#partLens')).to_be_visible(); expect(page.locator('#partQuery')).to_have_value('SM-A326B')
+        page.locator('#partType').select_option('charging'); page.locator('[data-part-shop="2"]').click()
+        assert parse_qs(urlparse(page.evaluate('testOpened.at(-1)')).query)['search_query'][0] == 'A326 ładowania'
+        expect(page.locator('#partWork')).to_be_hidden(timeout=120000); expect(page.locator('#partQuery')).to_have_value('SM-A326B')
+        page.locator('#partClear').click()
         # Napis obrócony o 97°, a w trakcie odczytu użytkownik wychodzi z programu.
         add(BATTERY)
         page.evaluate('window.pakerPause()')
@@ -67,8 +76,8 @@ try:
         expect(page.locator('#partShops [data-part-shop]')).to_have_count(3)
         for i, host in enumerate(['gsmok.pl', 'parts-store.pl', 'gsm-club.pl']):
             page.locator(f'[data-part-shop="{i}"]').click()
-            q = parse_qs(urlparse(page.evaluate('testOpened.at(-1)')).query)['q'][0]
-            assert q == f'site:{host} BN59 bateria', q
+            u = urlparse(page.evaluate('testOpened.at(-1)'))
+            assert u.hostname == host and ['BN59'] in parse_qs(u.query).values(), u
         page.locator('#partLens').click()
         assert page.evaluate('testLens').startswith('data:image/jpeg;base64,')
         # Prywatny numer nie trafi do wyszukiwarki.
@@ -82,14 +91,14 @@ try:
         expect(page.locator('#partRefs')).to_contain_text('Synthetic reference')
         assert int(re.search(r'(\d+)/100', page.locator('#partRefs').inner_text()).group(1)) >= 95
         page.locator('#partClear').click()
-        expect(page.locator('#partPhotos img')).to_have_count(0); expect(page.locator('#partQuery')).to_have_value(''); expect(page.locator('#partIntro')).to_be_visible()
+        expect(page.locator('#partPhotos img')).to_have_count(0); expect(page.locator('#partQuery')).to_have_value('SM-A326B'); expect(page.locator('#partIntro')).to_be_visible()
         add(PANEL)
         expect(page.locator('#partWork')).to_be_hidden(timeout=120000)
         expect(result).to_contain_text('NV156FHM-N48'); expect(result).to_contain_text('15.6″')
         page.locator('#partClear').click()
         add(BLANK)
         expect(page.locator('#partWork')).to_be_hidden(timeout=120000)
-        expect(result).to_contain_text('Nie rozpoznałem tej części'); expect(page.locator('#partLens')).to_be_visible()
+        expect(page.locator('#partStatus')).to_contain_text('Bez czytelnego napisu'); expect(page.locator('#partLens')).to_be_visible()
         page.locator('#partClear').click()
         # „Przerwij” od razu zatrzymuje pracę
         add(BATTERY); page.locator('#partStop').click()
