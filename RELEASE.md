@@ -1,5 +1,9 @@
-## Sprawdź IMEI i numer seryjny by Paker 1.2.24
+## Sprawdź IMEI i numer seryjny by Paker 1.3.1
 
-Nowość: osobny plik `IMEI-Windows7.exe` dla starszych komputerów – 32-bitowy, dla Windows 7, 8.1, 10 i 11 (wersja testowa). Nie był sprawdzony na prawdziwym Windows 7, tylko na nowszym Windows. Korzysta ze starszego silnika bez nowych poprawek bezpieczeństwa, więc na Windows 10 i 11 (64 bity) wybierz zwykły `IMEI-Windows.exe`.
+Nowa ikona i animacja programu na Windows, Androidzie, Linuxie, w instalatorze i w przeglądarce. Działanie programu bez zmian.
 
-New: a separate `IMEI-Windows7.exe` for older computers – 32-bit, for Windows 7, 8.1, 10 and 11 (test version). It has not been checked on a real Windows 7, only on a newer Windows. It uses an older engine without new security fixes, so on 64-bit Windows 10 and 11 choose the regular `IMEI-Windows.exe`.
+`IMEI-Windows7.exe` to osobne wydanie dla starszych komputerów (32 bity, Windows 7 i 8.1, wersja testowa, niesprawdzona na prawdziwym Windows 7). Na Windows 10 i 11 (64 bity) wybierz `IMEI-Windows.exe`.
+
+New app icon and animation on Windows, Android, Linux, in the installer and in the browser. The app works as before.
+
+`IMEI-Windows7.exe` is a separate edition for older computers (32-bit, Windows 7 and 8.1, test version, not checked on a real Windows 7). On 64-bit Windows 10 and 11 choose `IMEI-Windows.exe`.
