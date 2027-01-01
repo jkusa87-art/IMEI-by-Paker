@@ -19,7 +19,7 @@ function openExternal(url) { try { const u = new URL(url); if (u.protocol === 'h
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1240, height: 800, minWidth: 760, minHeight: 540, backgroundColor: '#0f1420',
+    width: 1240, height: 800, minWidth: 760, minHeight: 540, backgroundColor: '#0b101b',
     title: appTitle(), icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
