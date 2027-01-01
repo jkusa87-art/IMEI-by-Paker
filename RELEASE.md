@@ -1,5 +1,5 @@
-## Sprawdź IMEI i numer seryjny by Paker 1.5.1
+## Sprawdź IMEI i numer seryjny by Paker 1.5.2
 
-Program ma teraz te same kolory co strona PakerSoft.com, Menedżer Paker i Launcher: wspólne tło, karty i pomarańczowe wyróżnienie, w jasnym i ciemnym wyglądzie. Napisy są czytelniejsze.
+Zakładki można teraz zmieniać palcem: przesuń ekran w lewo, żeby otworzyć następną, albo w prawo, żeby wrócić do poprzedniej.
 
-The program now uses the same colours as PakerSoft.com, Paker Manager and the Launcher: a shared background, cards and orange accent, in both the light and dark look. Text is easier to read.
+You can now switch tabs with a finger: swipe left to open the next one, or right to go back to the previous one.
