@@ -5,7 +5,6 @@ shared/icon.png
 shared/icon-anim.webp
 shared/tac/
 shared/ocr/
-shared/zxing.min.js
 web/*
 !web/manifest.webmanifest
 !web/sw.js

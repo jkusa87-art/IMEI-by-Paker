@@ -7,7 +7,7 @@ EN: IMEI and Serial Number Check by Paker is free software licensed under the GN
 You may use it free of charge at home, at work, at school and in public offices. It collects no data: IMEI and serial numbers stay on the device.
 The program's name and logo are not covered by the GPL – modified versions must use a different name.
 Kod źródłowy / Source code: https://github.com/jkusa87-art/IMEI-by-Paker
-Biblioteki i dane / Libraries and data: Tesseract.js (Apache-2.0), Tesseract OCR model „eng” (Apache-2.0), ZXing (Apache-2.0),
+Biblioteki i dane / Libraries and data: Tesseract.js (Apache-2.0), Tesseract OCR model „eng” (Apache-2.0),
 baza TAC / TAC database: github.com/MoazEb/tac-database (MIT, Copyright (c) 2026 Moaz Ebrahem).
 Opisy i zdjęcia z Wikipedii i Wikimedia Commons / descriptions and pictures from Wikipedia and Wikimedia Commons (CC BY-SA, autorzy wg stron źródłowych).
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Kopiuje biblioteki z tools/node_modules do shared/: OCR (Tesseract.js + angielski model) i ZXing (kody kreskowe).
+/* Kopiuje biblioteki z tools/node_modules do shared/: OCR (Tesseract.js + angielski model).
    Najpierw: cd tools && npm install */
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const NM = path.join(__dirname, 'node_modules'), SH = path.join(__dirname, '..', 'shared');
@@ -13,5 +13,4 @@ for (const f of ['tesseract-core-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.j
 const model = zlib.gunzipSync(fs.readFileSync(path.join(NM, '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz')));
 fs.writeFileSync(path.join(SH, 'ocr/eng.traineddata'), model);
 fs.rmSync(path.join(SH, 'ocr/eng.traineddata.gz'), { force: true });
-cp('@zxing/library/umd/index.min.js', 'zxing.min.js');
 console.log('Biblioteki skopiowane do shared/.');

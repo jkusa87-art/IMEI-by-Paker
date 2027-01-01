@@ -180,6 +180,7 @@ jobs:
         run: |
           pip install playwright
           python -m playwright install --with-deps chromium
+          node tests/test_kody.cjs shared
           python tests/scanner-browser.py
           python tests/parts-browser.py
       - name: Build AppImage
@@ -263,7 +264,7 @@ jobs:
           aapt="$(dirname "$tools")/aapt"
           "$tools" verify IMEI-Android.apk
           mkdir -p verified-apk-assets
-          unzip -q IMEI-Android.apk 'assets/ocr/*' 'assets/ocr-engine.js' 'assets/zxing.min.js' -d verified-apk-assets
+          unzip -q IMEI-Android.apk 'assets/ocr/*' 'assets/ocr-engine.js' 'assets/paker-kody.js' 'assets/paker-kody2d.js' 'assets/paker-qr-odczyt.js' -d verified-apk-assets
           node tools/verify-ocr-assets.cjs verified-apk-assets/assets
           badging=$("$aapt" dump badging IMEI-Android.apk)
           badging="${badging%%$'\n'*}"

@@ -8,7 +8,9 @@ const expected = {
   'ocr/tesseract-core-lstm.wasm.js': 3000000,
   'ocr/tesseract-core-simd-lstm.wasm.js': 3000000,
   'ocr/eng.traineddata': 5199098,
-  'zxing.min.js': 100000,
+  'paker-kody.js': 15000,
+  'paker-kody2d.js': 15000,
+  'paker-qr-odczyt.js': 20000,
   'ocr-engine.js': 1000,
 };
 function verify(read) {

@@ -585,51 +585,20 @@
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
     return c;
   }
-  /* kody kreskowe: natywny BarcodeDetector albo ZXing (pasy obrazu + obrót, bo na naklejce jest kilka kodów) */
+  /* kody kreskowe, Data Matrix i QR: rozpoznawanie z systemu, a zawsze też własne (paker-kody.js, paker-kody2d.js, paker-qr-odczyt.js) */
   let detector = null;
   try { if ('BarcodeDetector' in window) detector = new window.BarcodeDetector({ formats: ['code_128', 'code_39', 'ean_13', 'qr_code', 'data_matrix', 'itf', 'code_93'] }); } catch (e) { detector = null; }
-  let zx = null;
-  function zxReader() {
-    if (zx || !window.ZXing) return zx;
-    const Z = window.ZXing, hints = new Map();
-    hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.CODE_39, Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.QR_CODE, Z.BarcodeFormat.DATA_MATRIX, Z.BarcodeFormat.ITF, Z.BarcodeFormat.CODE_93]);
-    hints.set(Z.DecodeHintType.TRY_HARDER, true);
-    zx = new Z.MultiFormatReader(); zx.setHints(hints);
-    return zx;
-  }
-  function zxDecode(canvas) {
-    const r = zxReader(); if (!r) return null;
-    try {
-      const Z = window.ZXing;
-      return r.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)))).getText();
-    } catch (e) { return null; } finally { try { r.reset(); } catch (e) { /* nic */ } }
-  }
-  function crop(c, x, y, w, h, rot) {
-    const o = document.createElement('canvas');
-    if (rot) { o.width = h; o.height = w; const g = o.getContext('2d'); g.translate(h, 0); g.rotate(Math.PI / 2); g.drawImage(c, x, y, w, h, 0, 0, w, h); }
-    else { o.width = w; o.height = h; o.getContext('2d').drawImage(c, x, y, w, h, 0, 0, w, h); }
-    return o;
-  }
   async function findCodes(canvas, quick) {
     const out = new Set();
     if (detector) {
       try { (await detector.detect(canvas)).forEach((b) => out.add(b.rawValue)); } catch (e) { /* brak */ }
       if (out.size && quick) return [...out];
     }
-    if (!window.ZXing) { try { await loadScript('zxing.min.js'); } catch (e) { if (!out.size) throw e; return [...out]; } }
-    const W = canvas.width, H = canvas.height;
-    if (quick) { const one = zxDecode(canvas); if (one) out.add(one); return [...out]; }
-    const n = 6, bh = Math.round(H / n * 1.8);
-    for (let i = 0; i < n; i++) {
-      const y = Math.max(0, Math.min(H - bh, Math.round(i * H / n - bh * 0.2)));
-      const v = zxDecode(crop(canvas, 0, y, W, bh)); if (v) out.add(v);
-    }
-    const one = zxDecode(canvas); if (one) out.add(one);
-    const bw = Math.round(W / n * 1.8);
-    for (let i = 0; i < n; i++) { // pionowe naklejki
-      const x = Math.max(0, Math.min(W - bw, Math.round(i * W / n - bw * 0.2)));
-      const v = zxDecode(crop(canvas, x, 0, bw, H, true)); if (v) out.add(v);
-    }
+    try { for (const [n, f] of [['PakerKody', 'paker-kody.js'], ['PakerKody2D', 'paker-kody2d.js'], ['qrOdczyt', 'paker-qr-odczyt.js']]) if (!window[n]) await loadScript(f); } catch (e) { if (!out.size) throw e; return [...out]; }
+    const W = canvas.width, H = canvas.height, rgba = canvas.getContext('2d').getImageData(0, 0, W, H).data, gray = window.PakerKody.naSzary(rgba, W, H), add = (l) => l.forEach((x) => { if (x && x.data) out.add(x.data); });
+    add(window.PakerKody(gray, W, H, { formaty: ['CODE_128', 'CODE_39', 'EAN_13', 'ITF', 'CODE_93'], dokladnie: !quick, limit: quick ? 400 : 4000 })); if (out.size && quick) return [...out];
+    add(window.PakerKody2D(gray, W, H, { formaty: ['DATA_MATRIX'], dokladnie: !quick, jeden: !!quick, limit: quick ? 300 : 2500 })); if (out.size && quick) return [...out];
+    add(quick ? [window.qrOdczyt(rgba, W, H)] : window.qrOdczyt.wszystkie(rgba, W, H, 6));
     return [...out];
   }
   function preprocess(c) { // szarość + kontrast – lepiej dla OCR

@@ -76,16 +76,14 @@ try:
         page.locator('#tabPhone').click(); Handler.model_error=True
         submit(page,picture(['IMEI: '+A])); expect(page.locator('#ocrMsg')).to_contain_text('Nie udało się odczytać zdjęcia.',timeout=60000)
         Handler.model_error=False; submit(page,picture(['IMEI: '+A])); wait_value(page,A)
-        # Real ZXing decoder on a generated QR; no native BarcodeDetector.
-        qr = page.evaluate('''async () => {
-          const Z=window.ZXing; const m=new Z.QRCodeWriter().encode(%s,Z.BarcodeFormat.QR_CODE,500,500,new Map());
-          const c=document.createElement('canvas'); c.width=c.height=500;
-          const g=c.getContext('2d'); g.fillStyle='white'; g.fillRect(0,0,500,500); g.fillStyle='black';
-          for(let y=0;y<500;y++) for(let x=0;x<500;x++) if(m.get(x,y)) g.fillRect(x,y,1,1);
-          return c.toDataURL('image/png').split(',')[1];
-        }''' % repr(B))
-        import base64
-        page.locator('#num').fill(''); submit(page,base64.b64decode(qr)); wait_value(page,B)
+        # Własny odczyt na wygenerowanym kodzie QR; no native BarcodeDetector.
+        from PIL import Image as Obraz
+        n,rows=21,'1fca7f 104241 175b5d 17535d 17555d 105241 1fd57f 1400 17c67c 30bea 7f16d 41fe0 187d28 1914 1fc2b3 105407 175a9c 1753d8 175978 1043e6 1fd908'.split(); kod=Obraz.new('L',(n+8,n+8),255)
+        for y,w in enumerate(rows):
+            for x in range(n):
+                if int(w,16)>>(n-1-x)&1: kod.putpixel((x+4,y+4),0)
+        plik=BytesIO(); kod.resize(((n+8)*14,)*2,Obraz.NEAREST).save(plik,format='PNG')
+        page.locator('#num').fill(''); submit(page,plik.getvalue()); wait_value(page,B)
         # Symbol telefonu zamiast IMEI, na zdjęciu obróconym o 90°.
         from PIL import Image as I
         sym=I.open(BytesIO(picture(['SAMSUNG','Model: SM-A326B/DS','Made in Vietnam']))).rotate(90,expand=True); o=BytesIO(); sym.save(o,format='PNG')
