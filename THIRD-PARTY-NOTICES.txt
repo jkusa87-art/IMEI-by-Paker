@@ -5,6 +5,7 @@ Sprawdź IMEI i numer seryjny by Paker – biblioteki i dane obce / third-party 
 3. Model języka angielskiego „eng” (tessdata, przez @tesseract.js-data/eng) – Apache License 2.0
 4. ZXing for JS, @zxing/library (https://github.com/zxing-js/library) – Apache License 2.0
 5. Baza TAC: tac-database (https://github.com/MoazEb/tac-database) – MIT License, Copyright (c) 2026 Moaz Ebrahem
+   Źródło deklaruje MIT, lecz jest złożone z danych społecznościowych i zewnętrznych. Nie przeprowadzono niezależnej weryfikacji praw do poszczególnych danych źródłowych.
 6. Treści pobierane w trakcie działania: Wikipedia i Wikimedia Commons – CC BY-SA 4.0 (autorzy na stronach źródłowych)
 
 Pełny tekst licencji Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

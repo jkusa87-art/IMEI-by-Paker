@@ -99,7 +99,7 @@ Strona: https://jkusa87-art.github.io/IMEI-by-Paker/
 Po sprawdzeniu telefonu, tabletu lub komputera program pokazuje przyciski do oficjalnych stron producenta ze sterownikami i oprogramowaniem (dla Della od razu dla Twojego Service Tagu). Program niczego sam nie pobiera ani nie instaluje.
 
 ## Ze zdjęcia
-Zdjęcie naklejki, pudełka albo ekranu `*#06#` (aparat, plik, przeciągnięcie, Ctrl+V) – program szuka **kodów kreskowych** (ZXing / BarcodeDetector) i **czyta tekst** (Tesseract.js, działa lokalnie). Znajduje IMEI 1 i 2 (sprawdza sumę kontrolną), S/N, MTM, P/N i model. Kamera na żywo sama łapie kod kreskowy.
+Zdjęcie naklejki, pudełka albo ekranu `*#06#` (aparat, plik, przeciągnięcie, Ctrl+V) – program szuka **kodów kreskowych** i **czyta tekst** (działa lokalnie). Znajduje IMEI 1 i 2 (sprawdza sumę kontrolną), S/N, MTM, P/N i model. Kamera na żywo sama łapie kod kreskowy.
 
 ## Co to za część?
 Zakładka **Część**: sfotografuj baterię, matrycę laptopa albo płytkę z oznaczeniem. Program odczytuje kod na urządzeniu, także z obróconego zdjęcia, i podaje, co to jest i do czego pasuje. Kody baterii pochodzą z danych sklepów z częściami (`shared/parts-data.js`), nazwy modeli z bazy TAC. Gdy kodu nie widać, przycisk przekazuje zdjęcie do Google Lens. Przed zakupem porównaj kod i złącze.
@@ -119,6 +119,6 @@ Analiza jest lokalna; odnośniki, które przekazują pełny numer, wymagają pot
 ## Wydanie
 Gałąź `wydaj-vX.Y.Z` albo tag `vX.Y.Z` – workflow `Release` buduje `IMEI-Windows.exe`, `IMEI-Android.apk` i `IMEI-Linux.AppImage`. Workflow `Strona` publikuje `web/` ze sprawdzonej wersji bazy. CI testuje trzy platformy, sprawdza monotoniczną wersję i podpis APK oraz publikuje wszystkie instalatory z SHA256SUMS razem.
 
-Baza TAC: źródło [MoazEb/tac-database](https://github.com/MoazEb/tac-database) deklaruje MIT, lecz jest złożone z danych społecznościowych i zewnętrznych. Nie jest oficjalną bazą GSMA i nie potwierdza oryginalności, legalności, kradzieży ani blokady operatora. Data i skrót rewizji widoczne w wyniku. Nie przeprowadzono niezależnej weryfikacji praw do poszczególnych danych źródłowych. Aktualizacja: po przeglądzie źródeł zmień commit, datę i Git blob w `tools/build-tac.js`, zwiększ wersję cache w `web/sw.js` i wykonaj `TAC_REFRESH=1 ./sync.sh`. Konflikty TAC są wyświetlane jako wiele rekordów, bez automatycznego wyboru.
+Baza TAC nie jest oficjalną bazą GSMA i nie potwierdza oryginalności, legalności, kradzieży ani blokady operatora. Data i skrót rewizji widoczne w wyniku. Aktualizacja: po przeglądzie źródeł zmień commit, datę i Git blob w `tools/build-tac.js`, zwiększ wersję cache w `web/sw.js` i wykonaj `TAC_REFRESH=1 ./sync.sh`. Konflikty TAC są wyświetlane jako wiele rekordów, bez automatycznego wyboru.
 
-Autor: pakersoft.com · Licencja: GPL v3 (`LICENSE.txt`) · Biblioteki i dane: `THIRD-PARTY-NOTICES.txt`
+Autor: pakersoft.com · Licencja: GPL v3 (`LICENSE.txt`) · [Składniki](THIRD-PARTY-NOTICES.txt)
