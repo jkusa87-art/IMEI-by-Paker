@@ -211,7 +211,7 @@ var PakerKody = (function () {
     return wynik();
     function wynik() { const l = [...glosy.values()].sort((a, b) => b.glosy - a.glosy).filter(z => z.glosy > 1.5); return l.filter(z => !l.some(y => y !== z && y.glosy > z.glosy * 3 && Math.abs((y.x - z.x) * y.dx + (y.y - z.y) * y.dy) < y.pol && Math.abs((y.y - z.y) * y.dx - (y.x - z.x) * y.dy) < Math.min(w, h) / 12)).map(z => ({ data: z.data, format: z.format, x: z.x, y: z.y, glosy: z.glosy })); } // w tym samym miejscu zostaje pewniejszy
   }
-  PakerKody.naSzary = naSzary; PakerKody.polowa = polowa;
+  PakerKody.pola = pola; PakerKody.ostrzej = ostrzej; PakerKody.naSzary = naSzary; PakerKody.polowa = polowa;
   return PakerKody;
 })();
 if (typeof module === 'object' && module.exports) module.exports = PakerKody;

@@ -102,10 +102,20 @@ var qrOdczyt = (function () {
 
   var STRONY = { 1: 'iso-8859-1', 3: 'iso-8859-1', 4: 'iso-8859-2', 5: 'iso-8859-3', 6: 'iso-8859-4', 7: 'iso-8859-5', 8: 'iso-8859-6', 9: 'iso-8859-7', 10: 'iso-8859-8', 11: 'windows-1254', 13: 'windows-874', 15: 'iso-8859-13', 16: 'iso-8859-14', 17: 'iso-8859-15', 18: 'iso-8859-16', 20: 'shift_jis', 21: 'windows-1250', 22: 'windows-1251', 23: 'windows-1252', 24: 'windows-1256', 25: 'utf-16be', 26: 'utf-8', 28: 'big5', 29: 'gb18030', 30: 'euc-kr', 32: 'gb18030' };
   function utf8(b) { try { var s = '', k; for (k = 0; k < b.length; k++) s += '%' + (b[k] < 16 ? '0' : '') + b[k].toString(16); return decodeURIComponent(s); } catch (e) { return null; } }
-  function naTekst(b, eci) { // bez podanej strony kodowej: UTF-8, a gdy to nie on, Latin-1
+  function japonski(b) { // starsze japońskie kody nie podają strony kodowej: poprawny Shift_JIS, w którym choć trzy znaki z rzędu są japońskie
+    var k, c, e, pol = 0, para = 0, naj = 0;
+    for (k = 0; k < b.length; k++) {
+      c = b[k]; if (c < 128) { pol = para = 0; continue; }
+      if (c > 160 && c < 224) { pol++; para = 0; } else { e = b[++k]; if (c === 128 || c === 160 || c > 252 || !(e > 63 && e < 253 && e !== 127)) return false; para++; pol = 0; }
+      naj = Math.max(naj, pol, para);
+    }
+    return naj > 2;
+  }
+  function naTekst(b, eci) { // bez podanej strony kodowej: UTF-8, potem Shift_JIS, a gdy to nie one, Latin-1
     var s = eci && eci !== 26 ? null : utf8(b), k;
     if (s === null && eci && STRONY[eci] && typeof TextDecoder === 'function') { try { s = new TextDecoder(STRONY[eci]).decode(new Uint8Array(b)); } catch (e) { s = null; } }
     if (s === null) s = utf8(b);
+    if (s === null && japonski(b) && typeof TextDecoder === 'function') { try { s = new TextDecoder('shift_jis').decode(new Uint8Array(b)); } catch (e) { s = null; } }
     if (s === null) for (s = '', k = 0; k < b.length; k++) s += String.fromCharCode(b[k]);
     return s;
   }
@@ -130,6 +140,10 @@ var qrOdczyt = (function () {
         ile = bity([8, 10, 12][z]); if (poz + ile * 13 > kon) return null;
         for (b = []; ile > 0; ile--) { w = bity(13); w = Math.floor(w / 0xC0) << 8 | w % 0xC0; w += w < 0x1F00 ? 0x8140 : 0xC140; b.push(w >> 8, w & 255); }
         wy += naTekst(b, 20);
+      } else if (tryb === 13) { // znaki chinskie: 13 bitow na znak GB 2312
+        if (bity(4) !== 1) return null; ile = bity([8, 10, 12][z]); if (poz + ile * 13 > kon) return null;
+        for (b = []; ile > 0; ile--) { w = bity(13); w = Math.floor(w / 0x60) << 8 | w % 0x60; w += w < 0xA00 ? 0xA1A1 : 0xA6A1; b.push(w >> 8, w & 255); }
+        wy += naTekst(b, 29);
       } else if (tryb === 7) { w = bity(8); eci = w < 128 ? w : w < 192 ? (w & 63) << 8 | bity(8) : (w & 31) << 16 | bity(16); }
       else if (tryb === 3) bity(16); // czesc wiekszej calosci: czytamy sama tresc
       else if (tryb === 5) fnc = true;

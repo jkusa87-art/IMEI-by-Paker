@@ -147,7 +147,7 @@ var PakerKody2D = (function () {
     return wynik();
     function wynik() { const s = new Set(); return wy.filter(z => !s.has(z.format + z.data) && s.add(z.format + z.data)).map(z => ({ data: z.data, format: z.format, x: Math.round(z.x), y: Math.round(z.y) })); }
   }
-  PakerKody2D.dmZPol = dmZPol; PakerKody2D.DM = DM;
+  PakerKody2D.DM = DM; PakerKody2D.czesci = { cialo, popraw, mapa, pole, rzut, punkt, zgodnosc, dostroj, naTekst, STRONY };
   return PakerKody2D;
 })();
 if (typeof module === 'object' && module.exports) module.exports = PakerKody2D;
