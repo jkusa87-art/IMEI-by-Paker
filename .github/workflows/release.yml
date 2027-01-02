@@ -289,6 +289,11 @@ jobs:
             echo "::error::APK nie ma potwierdzonego podpisu produkcyjnego."
             exit 1
           fi
+      - name: Brak pamięci w telefonie (emulator)
+        timeout-minutes: 20
+        run: |
+          rm -f "$RUNNER_TEMP/paker.keystore"
+          bash tests/silnik-emulator.sh IMEI-Android.apk io.github.jkusa87art.imei io.github.jkusa87art.imei.MainActivity
       - uses: actions/upload-artifact@v4
         with:
           name: IMEI-Android

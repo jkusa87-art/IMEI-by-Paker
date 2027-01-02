@@ -40,6 +40,7 @@ class MainActivity : Activity() {
     private var shot: File? = null
 
     private companion object {
+        private var goneAt = -60_000L
         const val REQ_CAM = 11
         const val REQ_FILE = 12
         const val REQ_SHOT = 13
@@ -76,6 +77,13 @@ class MainActivity : Activity() {
         s.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
         web.webViewClient = object : WebViewClient() {
+            /* Gdy systemowi zabraknie pamięci, zamyka proces strony. Bez tej obsługi Android zamykał wtedy cały program. */
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                android.util.Log.w("PakerIMEI", "WebView renderer gone, crash=" + detail.didCrash())
+                (view.parent as? android.view.ViewGroup)?.removeView(view)
+                gone = true; if (shown) window.decorView.post { revive() }
+                return true
+            }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val response = loader.shouldInterceptRequest(request.url)
                 if (response != null) {
@@ -166,8 +174,18 @@ class MainActivity : Activity() {
         }
 
         web.addJavascriptInterface(Bridge(), "PakerAndroid")
-        if (savedInstanceState == null) web.loadUrl("https://$HOST/assets/index.html") else web.restoreState(savedInstanceState)
+        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl("https://$HOST/assets/index.html") // po braku pamięci nie ma czego przywracać
     }
+
+    private var gone = false
+    /** Okno od nowa: od razu, gdy je widać, a w tle dopiero po powrocie. */
+    private fun revive() {
+        if (!gone || isFinishing || isDestroyed) return
+        gone = false; val now = android.os.SystemClock.elapsedRealtime(); val again = now - goneAt < 10_000; goneAt = now
+        if (again) finish() else recreate() // pada raz za razem: nie kręcimy się w kółko
+    }
+    private var shown = false
+    override fun onStart() { super.onStart(); shown = true; if (gone) window.decorView.post { revive() } }
 
     private fun answerFile(uri: Uri?) {
         fileCb?.onReceiveValue(uri?.let { arrayOf(it) })
@@ -260,6 +278,7 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        shown = false
         // Tylko kamera. Odczyt zdjęcia ma trwać dalej, gdy ktoś na chwilę przejdzie do innej aplikacji.
         if (::web.isInitialized) web.evaluateJavascript("window.pakerPause && window.pakerPause()", null)
         super.onStop()
